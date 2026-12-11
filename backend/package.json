@@ -30,7 +30,7 @@
     "zod": "^3.23.8"
   },
   "devDependencies": {
-    "mongodb": "^7.6.0",
+    "mongodb": "^7.10.0",
     "prisma": "^5.22.0"
   }
 }
