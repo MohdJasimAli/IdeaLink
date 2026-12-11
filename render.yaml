@@ -1,17 +1,12 @@
 services:
-  # NOTE: the live backend service was created manually in the dashboard as
-  # "isdtkairosclub" (you can see this name in the service URL). Do not import
-  # this Blueprint while that service exists: a sync matches by name and would
-  # create a duplicate backend service.
-  # The frontend static site (with the /api/* proxy rewrite) is created manually
-  # too — see docs/DEPLOYMENT.md section 4b for the exact fields and rules.
+  # Single-service Render Blueprint for IdeaLink (serves both /api/v1/* and the built React SPA).
+  # Note: if you already have a manually-created service on Render connected to this repo,
+  # set its Root Directory to blank (repo root), Build Command to `npm install`,
+  # and Start Command to `npm start` instead of importing a duplicate Blueprint.
   - type: web
-    name: isdt-kairos-api
+    name: idealink
     runtime: node
-    rootDir: backend
-    # --include=dev: NODE_ENV=production makes npm omit devDependencies, but the
-    # Prisma CLI (needed by db:generate) lives in devDependencies.
-    buildCommand: npm install --include=dev && npm run db:generate
+    buildCommand: npm install
     startCommand: npm start
     healthCheckPath: /api/v1/health
     autoDeploy: true
@@ -21,12 +16,7 @@ services:
       - key: HOST
         value: 0.0.0.0
       - key: FRONTEND_URL
-        value: https://app.isdtkairos.club
-        # If the API must accept more than one origin (custom domain + provider URL),
-        # make it comma-separated:
-        # value: https://app.isdtkairos.club,https://your-app.vercel.app
-      # 'lax' is correct while app./api. share isdtkairos.club.
-      # Use 'none' only when the frontend and API are on different sites.
+        sync: false
       - key: COOKIE_SAME_SITE
         value: lax
       - key: DATABASE_URL

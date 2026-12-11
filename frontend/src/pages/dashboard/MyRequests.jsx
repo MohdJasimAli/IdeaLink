@@ -9,9 +9,9 @@ import { buttonStyles } from '../../components/ui/Button.jsx';
 import useFetch from '../../hooks/useFetch.js';
 
 const HINTS = {
-  PENDING: 'Awaiting review by the Kairos team — matching is admin-assisted.',
-  APPROVED: 'Approved — you were added to the team. Check the project page for next steps.',
-  REJECTED: 'Not matched this time. You can express interest in other projects.',
+  PENDING: 'Awaiting response from the project lead or creator.',
+  APPROVED: 'Accepted — you are now part of the project team.',
+  REJECTED: 'Declined this time. Explore other open projects and ideas.',
 };
 
 export default function MyRequests() {

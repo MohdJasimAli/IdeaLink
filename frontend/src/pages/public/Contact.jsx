@@ -58,8 +58,8 @@ export default function Contact() {
     <div>
       <PageHeader
         eyebrow="Contact"
-        title="Questions, ideas, collaborations?"
-        description="Drop us a message — the Kairos team reads everything that comes through this form."
+        title="Questions, feedback, or partnerships?"
+        description="Send us a note and the IdeaLink team will get back to you."
       />
 
       <section className="container-page grid gap-8 py-12 lg:grid-cols-3">
@@ -76,17 +76,23 @@ export default function Contact() {
               <form onSubmit={onSubmit} noValidate className="grid gap-5 sm:grid-cols-2">
                 {serverError && <Alert variant="error" className="sm:col-span-2">{serverError}</Alert>}
                 <Field label="Your name" htmlFor="c-name" required error={errors.name}>
-                  <Input id="c-name" value={form.name} onChange={set('name')} invalid={!!errors.name} placeholder="Jane Student" />
+                  <Input id="c-name" value={form.name} onChange={set('name')} invalid={!!errors.name} placeholder="Alex Rivera" />
                 </Field>
                 <Field label="Email" htmlFor="c-email" required error={errors.email}>
-                  <Input id="c-email" type="email" value={form.email} onChange={set('email')} invalid={!!errors.email} placeholder="jane@college.edu" />
+                  <Input id="c-email" type="email" value={form.email} onChange={set('email')} invalid={!!errors.email} placeholder="alex@university.edu" />
                 </Field>
                 <Field label="Subject (optional)" htmlFor="c-subject" className="sm:col-span-2">
                   <Input id="c-subject" value={form.subject} onChange={set('subject')} placeholder="What is this about?" />
                 </Field>
                 <Field label="Message" htmlFor="c-message" required error={errors.message} className="sm:col-span-2">
-                  <Textarea id="c-message" rows={6} value={form.message} onChange={set('message')} invalid={!!errors.message}
-                    placeholder="Tell us what's on your mind…" />
+                  <Textarea
+                    id="c-message"
+                    rows={6}
+                    value={form.message}
+                    onChange={set('message')}
+                    invalid={!!errors.message}
+                    placeholder="Tell us what's on your mind…"
+                  />
                 </Field>
                 <div className="sm:col-span-2">
                   <Button type="submit" isLoading={submitting}>Send message</Button>
@@ -98,18 +104,16 @@ export default function Contact() {
 
         <aside className="space-y-5">
           <Card>
-            <h2 className="font-bold">Reach us directly</h2>
+            <h2 className="font-bold text-slate-900">Support &amp; Enquiries</h2>
             <ul className="mt-3 space-y-2.5 text-sm text-slate-600">
-              <li><span className="block text-xs font-bold uppercase text-slate-500">Department</span>Computer Science, Integral University</li>
-              <li><span className="block text-xs font-bold uppercase text-slate-500">Location</span>Lucknow, Uttar Pradesh</li>
-              <li><span className="block text-xs font-bold uppercase text-slate-500">Response time</span>Usually 2–3 days</li>
+              <li><span className="block text-xs font-bold uppercase text-slate-500">Platform</span>IdeaLink Student Network</li>
+              <li><span className="block text-xs font-bold uppercase text-slate-500">Response time</span>Usually within 1–2 days</li>
             </ul>
           </Card>
           <Card tone="dark">
-            <h2 className="font-bold">Prefer talking in person?</h2>
-            <p className="mt-2 text-sm text-slate-400">
-              Catch us at department notice boards, club events, or drop by during open lab hours
-              (announced on the Events page).
+            <h2 className="font-bold text-white">Hosting a hackathon?</h2>
+            <p className="mt-2 text-sm text-slate-300">
+              Reach out if you&apos;d like your campus hackathon or showcase featured on IdeaLink Events.
             </p>
           </Card>
         </aside>

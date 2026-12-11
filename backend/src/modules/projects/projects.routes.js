@@ -18,43 +18,83 @@ function dbFail(res, err) {
 
 export async function listPublicProjects(req, res) {
   try {
-    const { search = '', category, status, page = 1, limit = 12 } = req.query;
+    const {
+      search = '',
+      category,
+      status,
+      tech = '',
+      skill = '',
+      openToCollaboration,
+      hackathon = '',
+      sort = 'newest',
+      page = 1,
+      limit = 12,
+    } = req.query;
     const take = Math.min(Math.max(parseInt(limit, 10) || 12, 1), 50);
     const pageNum = Math.max(parseInt(page, 10) || 1, 1);
 
     const where = {
       status: status && PUBLIC_STATUSES.includes(status) ? status : { in: PUBLIC_STATUSES },
       ...(category && { category }),
+      ...(openToCollaboration === 'true' && { NOT: { openToCollaboration: false } }),
+      ...(hackathon && { hackathonTag: { contains: hackathon, mode: 'insensitive' } }),
       ...(search && {
         OR: [
           { name: { contains: search, mode: 'insensitive' } },
           { description: { contains: search, mode: 'insensitive' } },
+          { hackathonTag: { contains: search, mode: 'insensitive' } },
         ],
       }),
     };
 
-    const [total, items] = await prisma.$transaction([
-      prisma.project.count({ where }),
-      prisma.project.findMany({
-        where,
-        orderBy: { createdAt: 'desc' },
-        skip: (pageNum - 1) * take,
-        take,
-        select: {
-          id: true, name: true, description: true, category: true, technologies: true,
-          status: true, progress: true, demoUrl: true, githubUrl: true, isFeatured: true,
-          createdAt: true,
-          lead: { select: { id: true, name: true } },
-          _count: { select: { members: true } },
-        },
-      }),
-    ]);
+    const select = {
+      id: true, name: true, description: true, category: true, technologies: true,
+      requiredSkills: true, status: true, progress: true, demoUrl: true, githubUrl: true,
+      coverImage: true, openToCollaboration: true, hackathonTag: true, isFeatured: true,
+      likeCount: true, leadId: true, createdAt: true, updatedAt: true,
+      lead: { select: { id: true, name: true, username: true, avatarUrl: true, college: true } },
+      _count: { select: { members: true, updates: true, comments: true } },
+    };
 
-    // Annotate with the viewer's request/membership state (when logged in).
+    const orderBy =
+      sort === 'trending'
+        ? [{ likeCount: 'desc' }, { isFeatured: 'desc' }, { createdAt: 'desc' }]
+        : [{ createdAt: 'desc' }];
+
+    let items;
+    let total;
+    if (tech || skill) {
+      const all = await prisma.project.findMany({ where, select, orderBy });
+      const techNeedle = tech.trim().toLowerCase();
+      const skillNeedle = skill.trim().toLowerCase();
+      const filtered = all.filter((p) => {
+        if (techNeedle && !(p.technologies ?? []).some((t) => String(t).toLowerCase().includes(techNeedle))) {
+          return false;
+        }
+        if (skillNeedle && !(p.requiredSkills ?? []).some((s) => String(s).toLowerCase().includes(skillNeedle))) {
+          return false;
+        }
+        return true;
+      });
+      total = filtered.length;
+      items = filtered.slice((pageNum - 1) * take, pageNum * take);
+    } else {
+      [total, items] = await prisma.$transaction([
+        prisma.project.count({ where }),
+        prisma.project.findMany({
+          where,
+          orderBy,
+          skip: (pageNum - 1) * take,
+          take,
+          select,
+        }),
+      ]);
+    }
+
     let annotated = items;
     if (req.user && items.length) {
       const ids = items.map((p) => p.id);
-      const [requests, memberships] = await Promise.all([
+      const [requests, memberships, reactions] = await Promise.all([
         prisma.joinRequest.findMany({
           where: { projectId: { in: ids }, applicantId: req.user.id },
           select: { projectId: true, status: true },
@@ -63,13 +103,22 @@ export async function listPublicProjects(req, res) {
           where: { projectId: { in: ids }, userId: req.user.id },
           select: { projectId: true },
         }),
+        prisma.reaction.findMany({
+          where: { userId: req.user.id, targetType: 'PROJECT', targetId: { in: ids } },
+          select: { targetId: true, kind: true },
+        }),
       ]);
       const requestMap = Object.fromEntries(requests.map((r) => [r.projectId, r.status]));
       const memberSet = new Set(memberships.map((m) => m.projectId));
+      const likedSet = new Set(reactions.filter((r) => r.kind === 'LIKE').map((r) => r.targetId));
+      const bookmarkedSet = new Set(reactions.filter((r) => r.kind === 'BOOKMARK').map((r) => r.targetId));
       annotated = items.map((p) => ({
         ...p,
         myInterest: requestMap[p.id] ?? null,
         viewerIsMember: memberSet.has(p.id),
+        viewerIsLead: p.leadId === req.user.id,
+        myLike: likedSet.has(p.id),
+        myBookmark: bookmarkedSet.has(p.id),
       }));
     }
 
@@ -82,41 +131,87 @@ export async function listPublicProjects(req, res) {
 export async function getPublicProject(req, res) {
   try {
     const project = await prisma.project.findFirst({
-      where: { id: req.params.id, status: { in: PUBLIC_STATUSES } },
+      where: { id: req.params.id },
       include: {
-        lead: { select: { id: true, name: true, department: true, year: true } },
+        lead: {
+          select: {
+            id: true, name: true, username: true, avatarUrl: true,
+            college: true, department: true, year: true,
+          },
+        },
         members: {
-          include: { user: { select: { id: true, name: true, department: true, year: true, skills: true } } },
+          include: {
+            user: {
+              select: {
+                id: true, name: true, username: true, avatarUrl: true,
+                college: true, department: true, year: true, skills: true,
+              },
+            },
+          },
           orderBy: { joinedAt: 'asc' },
         },
-        updates: { orderBy: { createdAt: 'desc' }, include: { author: { select: { name: true } } } },
+        updates: {
+          orderBy: { createdAt: 'desc' },
+          include: { author: { select: { id: true, name: true, username: true, avatarUrl: true } } },
+        },
         sourceIdea: { select: { id: true, title: true, category: true } },
+        _count: { select: { comments: true } },
       },
     });
     if (!project) return fail(res, 'Project not found', 404);
 
+    const isLead = project.leadId === req.user?.id;
+    const isAdmin = req.user?.role === 'ADMIN';
+    const isMember = req.user ? project.members.some((m) => m.userId === req.user.id) : false;
+
+    if (!PUBLIC_STATUSES.includes(project.status) && !isLead && !isAdmin && !isMember) {
+      return fail(res, 'Project not found', 404);
+    }
+
     let myInterest = null;
-    let viewerIsMember = false;
+    let myLike = false;
+    let myBookmark = false;
+    let joinRequests = undefined;
+
     if (req.user) {
-      const [request, membership] = await Promise.all([
+      const [request, reactions] = await Promise.all([
         prisma.joinRequest.findFirst({
           where: { projectId: project.id, applicantId: req.user.id },
-          select: { status: true, createdAt: true },
+          select: { id: true, status: true, type: true, createdAt: true },
         }),
-        prisma.projectMember.findFirst({
-          where: { projectId: project.id, userId: req.user.id },
-          select: { role: true },
+        prisma.reaction.findMany({
+          where: { userId: req.user.id, targetType: 'PROJECT', targetId: project.id },
+          select: { kind: true },
         }),
       ]);
       myInterest = request;
-      viewerIsMember = Boolean(membership);
+      myLike = reactions.some((r) => r.kind === 'LIKE');
+      myBookmark = reactions.some((r) => r.kind === 'BOOKMARK');
+
+      if (isLead || isAdmin) {
+        joinRequests = await prisma.joinRequest.findMany({
+          where: { projectId: project.id },
+          orderBy: { createdAt: 'desc' },
+          include: {
+            applicant: {
+              select: {
+                id: true, name: true, username: true, avatarUrl: true,
+                college: true, department: true, year: true, skills: true, githubUrl: true,
+              },
+            },
+          },
+        });
+      }
     }
 
     return ok(res, {
       ...project,
-      viewerIsLead: project.leadId === req.user?.id,
-      viewerIsMember,
+      viewerIsLead: isLead,
+      viewerIsMember: isMember,
       myInterest,
+      myLike,
+      myBookmark,
+      ...(joinRequests !== undefined ? { joinRequests } : {}),
     });
   } catch (err) {
     return dbFail(res, err);

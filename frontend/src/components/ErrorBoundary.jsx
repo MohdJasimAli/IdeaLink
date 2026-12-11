@@ -13,7 +13,7 @@ export default class ErrorBoundary extends Component {
   }
 
   componentDidCatch(error, info) {
-    console.error('Kairos UI crashed:', error, info?.componentStack ?? '');
+    console.error('IdeaLink UI crashed:', error, info?.componentStack ?? '');
   }
 
   render() {

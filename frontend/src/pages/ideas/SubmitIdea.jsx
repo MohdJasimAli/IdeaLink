@@ -15,13 +15,24 @@ import { IDEA_CATEGORIES, IDEA_STAGES, SUPPORT_OPTIONS } from '../../utils/const
 import focusFirstError from '../../utils/focusFirstError.js';
 
 const EMPTY = {
-  title: '', category: '', problemStatement: '', proposedSolution: '', expectedImpact: '',
-  techText: '', skillsText: '', supportNeeded: [], currentStage: 'JUST_AN_IDEA',
-  hasExistingTeam: false, existingTeamMembers: '', demoLink: '',
+  title: '',
+  category: '',
+  problemStatement: '',
+  proposedSolution: '',
+  expectedImpact: '',
+  techText: '',
+  skillsText: '',
+  tagsText: '',
+  imagesText: '',
+  supportNeeded: ['Team Members'],
+  currentStage: 'JUST_AN_IDEA',
+  hasExistingTeam: false,
+  existingTeamMembers: '',
+  openToCollaboration: true,
+  demoLink: '',
 };
 
-// Server field errors arrive keyed by API field names — map to form input names.
-const SERVER_KEY_MAP = { techStack: 'techText', requiredSkills: 'skillsText' };
+const SERVER_KEY_MAP = { techStack: 'techText', requiredSkills: 'skillsText', tags: 'tagsText', images: 'imagesText' };
 
 function toPayload(f) {
   const arr = (s) => s.split(',').map((x) => x.trim()).filter(Boolean);
@@ -33,17 +44,20 @@ function toPayload(f) {
     expectedImpact: f.expectedImpact.trim(),
     techStack: arr(f.techText),
     requiredSkills: arr(f.skillsText),
+    tags: arr(f.tagsText),
+    images: arr(f.imagesText),
     supportNeeded: f.supportNeeded,
     currentStage: f.currentStage,
     hasExistingTeam: f.hasExistingTeam,
     existingTeamMembers: f.existingTeamMembers.trim(),
+    openToCollaboration: f.openToCollaboration,
     demoLink: f.demoLink.trim(),
   };
 }
 
 export default function SubmitIdea() {
   const { user } = useAuth();
-  const { id } = useParams(); // present → edit mode
+  const { id } = useParams();
   const navigate = useNavigate();
   const isEdit = Boolean(id);
 
@@ -63,12 +77,20 @@ export default function SubmitIdea() {
         if (cancelled) return;
         const d = res.data.data;
         setForm({
-          title: d.title, category: d.category, problemStatement: d.problemStatement,
-          proposedSolution: d.proposedSolution, expectedImpact: d.expectedImpact,
+          title: d.title,
+          category: d.category,
+          problemStatement: d.problemStatement,
+          proposedSolution: d.proposedSolution,
+          expectedImpact: d.expectedImpact,
           techText: (d.techStack ?? []).join(', '),
           skillsText: (d.requiredSkills ?? []).join(', '),
-          supportNeeded: d.supportNeeded ?? [], currentStage: d.currentStage,
-          hasExistingTeam: d.hasExistingTeam, existingTeamMembers: d.existingTeamMembers ?? '',
+          tagsText: (d.tags ?? []).join(', '),
+          imagesText: (d.images ?? []).join(', '),
+          supportNeeded: d.supportNeeded?.length ? d.supportNeeded : ['Team Members'],
+          currentStage: d.currentStage,
+          hasExistingTeam: d.hasExistingTeam,
+          existingTeamMembers: d.existingTeamMembers ?? '',
+          openToCollaboration: d.openToCollaboration ?? true,
           demoLink: d.demoLink ?? '',
         });
       })
@@ -120,11 +142,13 @@ export default function SubmitIdea() {
       const payload = toPayload(form);
       if (isEdit) {
         await client.patch(`/ideas/${id}`, payload);
-        setSuccess('Idea updated — back in the review queue.');
+        setSuccess('Idea updated!');
+        setTimeout(() => navigate(`/ideas/${id}`), 800);
       } else {
-        await client.post('/ideas', payload);
-        setSuccess('Idea submitted! Redirecting to your ideas…');
-        setTimeout(() => navigate('/ideas/my'), 1200);
+        const res = await client.post('/ideas', payload);
+        const createdId = res.data.data?.id;
+        setSuccess('Idea published! Redirecting…');
+        setTimeout(() => navigate(createdId ? `/ideas/${createdId}` : '/ideas/my'), 900);
       }
     } catch (err) {
       const fieldErrors = err.response?.data?.errors;
@@ -132,17 +156,6 @@ export default function SubmitIdea() {
         const mapped = {};
         for (const [k, v] of Object.entries(fieldErrors)) mapped[SERVER_KEY_MAP[k] ?? k] = v[0];
         setErrors(mapped);
-        focusFirstError(mapped, {
-          title: 'i-title',
-          category: 'i-cat',
-          problemStatement: 'i-problem',
-          proposedSolution: 'i-solution',
-          expectedImpact: 'i-impact',
-          supportNeeded: 'support-group',
-          techText: 'i-tech',
-          skillsText: 'i-skills',
-          demoLink: 'i-link',
-        });
         setServerError('Please fix the highlighted fields.');
       } else {
         setServerError(err.userMessage);
@@ -157,37 +170,31 @@ export default function SubmitIdea() {
   return (
     <div className="container-page max-w-4xl py-10">
       <PageHeader
-        eyebrow={isEdit ? 'Edit idea' : 'Submit an idea'}
-        title={isEdit ? 'Revise your idea' : 'Turn a problem into a project'}
-        description="The more concrete your problem, solution, and impact are, the faster the Kairos team can review it and find you teammates."
+        eyebrow={isEdit ? 'Edit Idea' : 'Publish an Idea'}
+        title={isEdit ? 'Update your idea' : 'Share an idea & find co-builders'}
+        description="Describe the problem, your proposed solution, and the collaborators you need. Published ideas appear in the Ideas Hub immediately."
       />
 
       <div className="mt-8 grid gap-6">
-        {/* Student info — prefilled from profile */}
         <Card>
-          <div className="flex items-start justify-between gap-4">
+          <div className="flex items-center justify-between gap-4">
             <div>
-              <h2 className="text-base font-extrabold">Submitted by</h2>
-              <p className="mt-1 text-sm text-slate-500">Taken from your account — update it in your dashboard.</p>
+              <h2 className="text-sm font-bold text-slate-900">Creator</h2>
+              <p className="text-xs text-slate-500">
+                {user?.name} · {[user?.college, user?.department, user?.year].filter(Boolean).join(' · ')}
+              </p>
             </div>
-            <Link to="/dashboard" className="text-sm font-semibold text-indigo-600 hover:underline">Edit profile</Link>
-          </div>
-          <div className="mt-4 grid gap-3 text-sm sm:grid-cols-2 lg:grid-cols-4">
-            <div><span className="block text-xs font-bold uppercase text-slate-500">Name</span>{user?.name}</div>
-            <div><span className="block text-xs font-bold uppercase text-slate-500">Email</span>{user?.email}</div>
-            <div><span className="block text-xs font-bold uppercase text-slate-500">Department</span>{user?.department || '—'}</div>
-            <div><span className="block text-xs font-bold uppercase text-slate-500">Year</span>{user?.year || '—'}</div>
+            <Link to="/settings" className="text-xs font-semibold text-blue-600 hover:underline">Edit profile</Link>
           </div>
         </Card>
 
-        {/* Idea form */}
         <Card>
           <form onSubmit={onSubmit} noValidate className="grid gap-5">
             {serverError && <Alert variant="error">{serverError}</Alert>}
             {success && <Alert variant="success">{success}</Alert>}
 
-            <Field label="Idea title" htmlFor="i-title" required error={errors.title} hint="A clear, catchy one-liner">
-              <Input id="i-title" value={form.title} invalid={!!errors.title} onChange={set('title')} placeholder="e.g. Campus lost-and-found with QR tagging" />
+            <Field label="Idea title" htmlFor="i-title" required error={errors.title}>
+              <Input id="i-title" value={form.title} invalid={!!errors.title} onChange={set('title')} placeholder="e.g. Peer-to-peer campus textbook & lab kit exchange" />
             </Field>
 
             <div className="grid gap-5 sm:grid-cols-2">
@@ -197,56 +204,74 @@ export default function SubmitIdea() {
                   {IDEA_CATEGORIES.map((c) => <option key={c.value} value={c.value}>{c.label}</option>)}
                 </Select>
               </Field>
-              <Field label="Current stage" htmlFor="i-stage" required>
+              <Field label="Development stage" htmlFor="i-stage" required>
                 <Select id="i-stage" value={form.currentStage} onChange={set('currentStage')}>
                   {IDEA_STAGES.map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}
                 </Select>
               </Field>
             </div>
 
-            <Field label="Problem statement" htmlFor="i-problem" required error={errors.problemStatement} hint="What real-world problem exists today?">
-              <Textarea id="i-problem" rows={4} value={form.problemStatement} invalid={!!errors.problemStatement} onChange={set('problemStatement')} placeholder="Students lose valuable items on campus with no way to report or claim them…" />
+            <Field label="Problem statement" htmlFor="i-problem" required error={errors.problemStatement}>
+              <Textarea id="i-problem" rows={4} value={form.problemStatement} invalid={!!errors.problemStatement} onChange={set('problemStatement')} placeholder="What real-world problem does this solve?" />
             </Field>
 
-            <Field label="Proposed solution" htmlFor="i-solution" required error={errors.proposedSolution} hint="How will your idea solve that problem?">
-              <Textarea id="i-solution" rows={4} value={form.proposedSolution} invalid={!!errors.proposedSolution} onChange={set('proposedSolution')} placeholder="A web app where found items get QR tags and owners can claim them…" />
+            <Field label="Proposed solution" htmlFor="i-solution" required error={errors.proposedSolution}>
+              <Textarea id="i-solution" rows={4} value={form.proposedSolution} invalid={!!errors.proposedSolution} onChange={set('proposedSolution')} placeholder="How does your solution work?" />
             </Field>
 
-            <Field label="Expected impact" htmlFor="i-impact" required error={errors.expectedImpact} hint="Who benefits, and how much?">
-              <Textarea id="i-impact" rows={3} value={form.expectedImpact} invalid={!!errors.expectedImpact} onChange={set('expectedImpact')} placeholder="Reduces lost-item reports at the admin office; helps 1000+ students…" />
+            <Field label="Expected impact" htmlFor="i-impact" required error={errors.expectedImpact}>
+              <Textarea id="i-impact" rows={3} value={form.expectedImpact} invalid={!!errors.expectedImpact} onChange={set('expectedImpact')} placeholder="Who benefits and what changes?" />
             </Field>
 
             <div className="grid gap-5 sm:grid-cols-2">
-              <Field label="Technologies (comma-separated)" htmlFor="i-tech" error={errors.techText} hint="e.g. React, Node.js, Firebase">
-                <Input id="i-tech" value={form.techText} invalid={!!errors.techText} onChange={set('techText')} placeholder="React, Node.js, MongoDB" />
+              <Field label="Technologies (comma-separated)" htmlFor="i-tech" error={errors.techText}>
+                <Input id="i-tech" value={form.techText} invalid={!!errors.techText} onChange={set('techText')} placeholder="React, Node.js, PostgreSQL" />
               </Field>
-              <Field label="Skills required (comma-separated)" htmlFor="i-skills" error={errors.skillsText} hint="e.g. Frontend, UI/UX, AI/ML">
-                <Input id="i-skills" value={form.skillsText} invalid={!!errors.skillsText} onChange={set('skillsText')} placeholder="Frontend, UI/UX, Backend" />
+              <Field label="Skills / collaborators needed (comma-separated)" htmlFor="i-skills" error={errors.skillsText}>
+                <Input id="i-skills" value={form.skillsText} invalid={!!errors.skillsText} onChange={set('skillsText')} placeholder="UI/UX, Backend, AI/ML" />
               </Field>
             </div>
 
             <div className="grid gap-5 sm:grid-cols-2">
-              <Field label="Existing team?" htmlFor="i-team" hint="Do you already have people working on this?">
+              <Field label="Tags (comma-separated)" htmlFor="i-tags" error={errors.tagsText}>
+                <Input id="i-tags" value={form.tagsText} invalid={!!errors.tagsText} onChange={set('tagsText')} placeholder="edtech, sustainability, hackathon" />
+              </Field>
+              <Field label="Supporting image URLs (comma-separated)" htmlFor="i-images" error={errors.imagesText}>
+                <Input id="i-images" value={form.imagesText} invalid={!!errors.imagesText} onChange={set('imagesText')} placeholder="https://..." />
+              </Field>
+            </div>
+
+            <div className="grid gap-5 sm:grid-cols-2">
+              <Field label="Existing team?" htmlFor="i-team">
                 <Select id="i-team" value={form.hasExistingTeam ? 'yes' : 'no'} onChange={(e) => setForm({ ...form, hasExistingTeam: e.target.value === 'yes' })}>
-                  <option value="no">No — I need a team</option>
-                  <option value="yes">Yes — we already have a team</option>
+                  <option value="no">No — looking for teammates</option>
+                  <option value="yes">Yes — core team already started</option>
                 </Select>
               </Field>
-              <Field label="GitHub / demo / document link (optional)" htmlFor="i-link" error={errors.demoLink}>
-                <Input id="i-link" type="url" inputMode="url" autoComplete="url" value={form.demoLink} invalid={!!errors.demoLink} onChange={set('demoLink')} placeholder="https://…" />
+              <Field label="Demo / pitch deck / repo URL (optional)" htmlFor="i-link" error={errors.demoLink}>
+                <Input id="i-link" type="url" inputMode="url" value={form.demoLink} invalid={!!errors.demoLink} onChange={set('demoLink')} placeholder="https://…" />
               </Field>
             </div>
 
             {form.hasExistingTeam && (
-              <Field label="Existing team members" htmlFor="i-members" hint="Names + skills, comma-separated">
-                <Textarea id="i-members" rows={3} value={form.existingTeamMembers} onChange={set('existingTeamMembers')} placeholder="Aman (Backend), Sara (UI/UX)" />
+              <Field label="Current team members" htmlFor="i-members">
+                <Textarea id="i-members" rows={2} value={form.existingTeamMembers} onChange={set('existingTeamMembers')} placeholder="Alex (Backend), Maya (UI/UX)" />
               </Field>
             )}
 
-            <fieldset id="support-group" tabIndex={-1} className="min-w-0 border-0 p-0 focus:outline-none" aria-required="true" aria-describedby={errors.supportNeeded ? 'support-error' : undefined}>
+            <label className="inline-flex items-center gap-2.5 text-sm font-medium text-slate-700">
+              <input
+                type="checkbox"
+                checked={form.openToCollaboration}
+                onChange={set('openToCollaboration')}
+                className="size-4 rounded accent-blue-600"
+              />
+              Open to collaboration requests from other users
+            </label>
+
+            <fieldset id="support-group" tabIndex={-1} className="min-w-0 border-0 p-0 focus:outline-none">
               <legend className="mb-2 text-sm font-medium text-slate-700">
-                Support required <span className="text-rose-500" aria-hidden="true">*</span>
-                <span className="ml-2 text-xs font-normal text-slate-500">pick all that apply</span>
+                Support or collaborators needed <span className="text-rose-500">*</span>
               </legend>
               <div className="flex flex-wrap gap-2">
                 {SUPPORT_OPTIONS.map((opt) => {
@@ -259,8 +284,8 @@ export default function SubmitIdea() {
                       aria-pressed={active}
                       className={
                         active
-                          ? 'rounded-full bg-gradient-to-r from-indigo-600 to-violet-600 px-3.5 py-1.5 text-xs font-semibold text-white'
-                          : 'rounded-full bg-white px-3.5 py-1.5 text-xs font-semibold text-slate-600 ring-1 ring-inset ring-slate-300 hover:ring-indigo-400'
+                          ? 'rounded-full bg-blue-600 px-3.5 py-1.5 text-xs font-semibold text-white'
+                          : 'rounded-full bg-white px-3.5 py-1.5 text-xs font-semibold text-slate-600 ring-1 ring-inset ring-slate-300 hover:ring-blue-400'
                       }
                     >
                       {opt}
@@ -268,14 +293,14 @@ export default function SubmitIdea() {
                   );
                 })}
               </div>
-              {errors.supportNeeded && <p id="support-error" className="mt-1.5 text-xs font-medium text-rose-600" role="alert">{errors.supportNeeded}</p>}
+              {errors.supportNeeded && <p className="mt-1.5 text-xs font-medium text-rose-600" role="alert">{errors.supportNeeded}</p>}
             </fieldset>
 
             <div className="flex flex-wrap gap-3 border-t border-slate-100 pt-5">
               <Button type="submit" isLoading={submitting}>
-                {isEdit ? 'Save changes' : 'Submit idea'}
+                {isEdit ? 'Save changes' : 'Publish idea'}
               </Button>
-              <Button variant="ghost" onClick={() => navigate(isEdit ? '/ideas/my' : '/dashboard')}>
+              <Button variant="ghost" onClick={() => navigate(isEdit ? `/ideas/${id}` : '/dashboard')}>
                 Cancel
               </Button>
             </div>

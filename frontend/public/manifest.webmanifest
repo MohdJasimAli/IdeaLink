@@ -1,11 +1,11 @@
 {
-  "name": "ISDT Kairos Club",
-  "short_name": "Kairos",
-  "description": "Turn student ideas into teams, prototypes, and impact.",
+  "name": "IdeaLink",
+  "short_name": "IdeaLink",
+  "description": "Open ideas, projects, and team collaboration platform for everyone.",
   "start_url": "/",
   "display": "standalone",
   "background_color": "#f8fafc",
-  "theme_color": "#4f46e5",
+  "theme_color": "#2563eb",
   "icons": [
     {
       "src": "/favicon.svg",

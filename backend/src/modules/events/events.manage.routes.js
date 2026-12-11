@@ -85,6 +85,10 @@ router.post('/admin/events/reset', requireAuth, ADMIN, async (req, res) => {
     }
 
     const summary = {};
+    summary.notifications = (await prisma.notification.deleteMany({})).count;
+    summary.reactions = (await prisma.reaction.deleteMany({})).count;
+    summary.comments = (await prisma.comment.deleteMany({})).count;
+    summary.communityPosts = (await prisma.communityPost.deleteMany({})).count;
     summary.joinRequests = (await prisma.joinRequest.deleteMany({})).count;
     summary.projectUpdates = (await prisma.projectUpdate.deleteMany({})).count;
     summary.projectMembers = (await prisma.projectMember.deleteMany({})).count;

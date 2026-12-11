@@ -1,11 +1,8 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-labelledby="title">
-  <title id="title">Kairos Club</title>
-  <defs>
-    <linearGradient id="g" x1="8" y1="8" x2="56" y2="56" gradientUnits="userSpaceOnUse">
-      <stop stop-color="#4f46e5" />
-      <stop offset="1" stop-color="#7c3aed" />
-    </linearGradient>
-  </defs>
-  <rect width="64" height="64" rx="18" fill="url(#g)" />
-  <path fill="#fff" d="M20 14h8v15.5L40.5 14H51L36.8 30.2 52 50h-9.4L28 34.2V50h-8V14Z" />
+  <title id="title">IdeaLink</title>
+  <rect width="64" height="64" rx="16" fill="#2563eb" />
+  <circle cx="22" cy="24" r="6" fill="none" stroke="#fff" stroke-width="4" />
+  <circle cx="42" cy="40" r="6" fill="none" stroke="#fff" stroke-width="4" />
+  <path d="M27 27.5 37 36.5" stroke="#fff" stroke-width="4" stroke-linecap="round" />
+  <circle cx="43" cy="21" r="3.5" fill="#93c5fd" />
 </svg>

@@ -20,35 +20,40 @@ router.use('/admin', requireAuth, requireRole('ADMIN'));
 router.get('/admin/stats', async (req, res) => {
   try {
     const [
-      students, admins, members, pendingUsers,
-      ideasTotal, ideasPending, ideasApproved, ideasRejected,
-      projectsActive, projectsCompleted, projectsTeamFormation,
-      requestsPending, eventsTotal, eventsPublished, messagesUnread,
+      totalUsers, admins, activeUsers, bannedUsers,
+      ideasTotal, projectsActive, projectsCompleted,
+      postsTotal, eventsTotal, eventsPublished, messagesUnread,
+      recentUsers,
     ] = await Promise.all([
-      prisma.user.count({ where: { role: 'STUDENT' } }),
+      prisma.user.count(),
       prisma.user.count({ where: { role: 'ADMIN' } }),
-      prisma.user.count({ where: { membershipStatus: 'MEMBER' } }),
-      prisma.user.count({ where: { membershipStatus: 'PENDING' } }),
+      prisma.user.count({ where: { isActive: true } }),
+      prisma.user.count({ where: { isActive: false } }),
       prisma.idea.count(),
-      prisma.idea.count({ where: { status: { in: ['PENDING_REVIEW', 'UNDER_REVIEW'] } } }),
-      prisma.idea.count({ where: { status: 'APPROVED' } }),
-      prisma.idea.count({ where: { status: 'REJECTED' } }),
-      prisma.project.count({ where: { status: { in: ['APPROVED', 'TEAM_FORMATION', 'DEVELOPMENT', 'TESTING', 'PROTOTYPE_READY', 'SHOWCASE', 'CONNECTED_WITH_ISDT'] } } }),
+      prisma.project.count({ where: { NOT: { status: 'COMPLETED' } } }),
       prisma.project.count({ where: { status: 'COMPLETED' } }),
-      prisma.project.count({ where: { status: 'TEAM_FORMATION' } }),
-      prisma.joinRequest.count({ where: { status: 'PENDING' } }),
+      prisma.communityPost.count(),
       prisma.event.count(),
       prisma.event.count({ where: { isPublished: true } }),
       prisma.contactMessage.count({ where: { isRead: false } }),
+      prisma.user.findMany({
+        orderBy: { createdAt: 'desc' },
+        take: 6,
+        select: {
+          id: true, name: true, username: true, email: true, role: true,
+          college: true, department: true, isActive: true, createdAt: true,
+        },
+      }),
     ]);
 
     return ok(res, {
-      users: { students, admins, members, pendingMembership: pendingUsers },
-      ideas: { total: ideasTotal, pending: ideasPending, approved: ideasApproved, rejected: ideasRejected },
-      projects: { active: projectsActive, completed: projectsCompleted, teamFormation: projectsTeamFormation },
-      requestsPending,
+      users: { total: totalUsers, admins, active: activeUsers, banned: bannedUsers },
+      ideas: { total: ideasTotal },
+      projects: { active: projectsActive, completed: projectsCompleted },
+      postsTotal,
       events: { total: eventsTotal, published: eventsPublished },
       messagesUnread,
+      recentUsers,
     });
   } catch (err) {
     return dbFail(res, err);
@@ -102,20 +107,22 @@ router.get('/admin/ideas', async (req, res) => {
   }
 });
 
-// GET /api/v1/admin/users — students + admins with participation counts.
+// GET /api/v1/admin/users — all users + admins with participation counts.
 router.get('/admin/users', async (req, res) => {
   try {
-    const { search = '', role, membershipStatus, page = 1, limit = 20 } = req.query;
+    const { search = '', role, isActive, page = 1, limit = 20 } = req.query;
     const take = Math.min(Math.max(parseInt(limit, 10) || 20, 1), 100);
     const pageNum = Math.max(parseInt(page, 10) || 1, 1);
 
     const where = {
       ...(role && { role }),
-      ...(membershipStatus && { membershipStatus }),
+      ...(isActive === 'true' ? { isActive: true } : isActive === 'false' ? { isActive: false } : {}),
       ...(search && {
         OR: [
           { name: { contains: search, mode: 'insensitive' } },
+          { username: { contains: search, mode: 'insensitive' } },
           { email: { contains: search, mode: 'insensitive' } },
+          { college: { contains: search, mode: 'insensitive' } },
           { department: { contains: search, mode: 'insensitive' } },
         ],
       }),
@@ -129,10 +136,11 @@ router.get('/admin/users', async (req, res) => {
         skip: (pageNum - 1) * take,
         take,
         select: {
-          id: true, name: true, email: true, role: true, department: true, year: true,
-          phone: true, skills: true, interests: true, githubUrl: true, linkedinUrl: true,
-          membershipStatus: true, isActive: true, createdAt: true,
-          _count: { select: { ideas: true, memberships: true, joinRequests: true } },
+          id: true, name: true, username: true, email: true, role: true,
+          college: true, department: true, year: true, avatarUrl: true,
+          skills: true, interests: true, githubUrl: true, linkedinUrl: true,
+          isActive: true, createdAt: true,
+          _count: { select: { ideas: true, memberships: true, ledProjects: true, communityPosts: true } },
         },
       }),
     ]);
@@ -143,21 +151,27 @@ router.get('/admin/users', async (req, res) => {
   }
 });
 
-// PATCH /api/v1/admin/users/:id — membership / role / active state.
+// PATCH /api/v1/admin/users/:id — role or ban/unban state.
 router.patch('/admin/users/:id', validate(adminUserUpdateSchema), async (req, res) => {
   try {
     if (req.params.id === req.user.id) {
-      return fail(res, 'You cannot change your own role, membership or active state', 400);
+      return fail(res, 'You cannot change your own role or ban yourself', 400);
     }
-    const user = await prisma.user.findUnique({ where: { id: req.params.id }, select: { id: true } });
-    if (!user) return fail(res, 'Student not found', 404);
+    const user = await prisma.user.findUnique({ where: { id: req.params.id }, select: { id: true, name: true } });
+    if (!user) return fail(res, 'User not found', 404);
 
     const updated = await prisma.user.update({
       where: { id: user.id },
       data: req.body,
-      select: { id: true, name: true, role: true, membershipStatus: true, isActive: true },
+      select: { id: true, name: true, role: true, isActive: true },
     });
-    return ok(res, updated, 'Student updated');
+    const msg =
+      req.body.isActive === false
+        ? `${user.name} has been banned.`
+        : req.body.isActive === true
+          ? `${user.name} has been unbanned.`
+          : `${user.name} updated.`;
+    return ok(res, updated, msg);
   } catch (err) {
     return dbFail(res, err);
   }

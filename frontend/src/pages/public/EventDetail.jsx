@@ -110,7 +110,7 @@ export default function EventDetail() {
               <Alert variant="success" title="You're in!" className="mt-3">{success}</Alert>
             ) : !registrationOpen ? (
               <Alert variant={isPast ? 'default' : 'warning'} className="mt-3">
-                {isPast ? 'This event has already started. Check back for future sessions.' : 'This event is fully booked. Join the next Kairos session instead.'}
+                {isPast ? 'This event has already started. Check back for future sessions.' : 'This event is fully booked. Check back for upcoming IdeaLink events.'}
               </Alert>
             ) : (
               <form onSubmit={onSubmit} className="mt-4 space-y-4" noValidate>

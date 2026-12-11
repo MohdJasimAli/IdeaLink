@@ -18,5 +18,5 @@ if (
 
 const host = process.env.HOST || '0.0.0.0';
 app.listen(env.port, host, () => {
-  console.log(`Kairos backend running on port ${env.port}`);
+  console.log(`IdeaLink backend running on port ${env.port}`);
 });

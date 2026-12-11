@@ -1,12 +1,11 @@
 import { cn } from '../../lib/cn.js';
 
-// Background tones are mutually exclusive on purpose: if a caller passes its own
-// `bg-*` class, Tailwind resolves the conflict by *stylesheet* order rather than
-// class order — a dark card can silently render white. Use `tone` instead.
 const TONES = {
-  light: 'bg-white ring-slate-200/70',
-  dark: 'bg-slate-950 text-white ring-slate-800/60',
-  indigo: 'bg-indigo-50/70 ring-indigo-200',
+  light: 'bg-white ring-slate-200/80',
+  dark: 'bg-slate-900 text-white ring-slate-800',
+  indigo: 'bg-blue-50/60 ring-blue-200/80',
+  blue: 'bg-blue-50/60 ring-blue-200/80',
+  muted: 'bg-slate-50 ring-slate-200/80',
 };
 
 export default function Card({
@@ -25,8 +24,8 @@ export default function Card({
       className={cn(
         'rounded-2xl shadow-card ring-1 transition duration-200',
         TONES[tone] ?? TONES.light,
-        padded && 'p-6',
-        interactive && 'card-hover focus-within:ring-2 focus-within:ring-indigo-500 motion-reduce:transform-none',
+        padded && 'p-5 sm:p-6',
+        interactive && 'card-hover focus-within:ring-2 focus-within:ring-blue-600 motion-reduce:transform-none',
         interactive && isActionable && 'cursor-pointer',
         className
       )}

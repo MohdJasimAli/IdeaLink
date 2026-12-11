@@ -1,30 +1,21 @@
-import { useId } from 'react';
 import { Link } from 'react-router-dom';
 import { cn } from '../lib/cn.js';
 
-/**
- * Brand logo — the same artwork as frontend/public/favicon.svg (gradient tile + K glyph).
- *
- * Using your own logo file later: drop it in frontend/public/ (e.g. logo.png) and render
- *   <Logo imageSrc="/logo.png" />  — the mark variant is used everywhere.
- */
 const SIZES = {
-  sm: { mark: 'size-8 rounded-lg', word: 'text-sm', sub: 'text-[9px]' },
+  sm: { mark: 'size-8 rounded-lg', word: 'text-sm', sub: 'text-[10px]' },
   md: { mark: 'size-9 rounded-xl', word: 'text-base', sub: 'text-[10px]' },
-  lg: { mark: 'size-12 rounded-2xl', word: 'text-lg', sub: 'text-[10px]' },
-  xl: { mark: 'size-16 rounded-[20px]', word: 'text-xl', sub: 'text-xs' },
+  lg: { mark: 'size-11 rounded-xl', word: 'text-lg', sub: 'text-[11px]' },
+  xl: { mark: 'size-14 rounded-2xl', word: 'text-xl', sub: 'text-xs' },
 };
 
 export function LogoMark({ size = 'md', imageSrc, className }) {
   const s = SIZES[size] ?? SIZES.md;
-  // Unique gradient id per instance so Navbar + Footer + cards can coexist.
-  const gradientId = `kairos-logo-${useId().replace(/:/g, '')}`;
 
   if (imageSrc) {
     return (
       <img
         src={imageSrc}
-        alt="Kairos Club logo"
+        alt="IdeaLink logo"
         width="64"
         height="64"
         className={cn(s.mark, 'shrink-0 object-cover', className)}
@@ -36,25 +27,22 @@ export function LogoMark({ size = 'md', imageSrc, className }) {
     <svg
       viewBox="0 0 64 64"
       role="img"
-      aria-label="Kairos Club logo"
-      className={cn(s.mark, 'shrink-0', className)}
+      aria-label="IdeaLink logo"
+      className={cn(s.mark, 'shrink-0 shadow-sm', className)}
     >
-      <defs>
-        <linearGradient id={gradientId} x1="8" y1="8" x2="56" y2="56" gradientUnits="userSpaceOnUse">
-          <stop stopColor="#4f46e5" />
-          <stop offset="1" stopColor="#7c3aed" />
-        </linearGradient>
-      </defs>
-      <rect width="64" height="64" rx="18" fill={`url(#${gradientId})`} />
-      <path fill="#fff" d="M20 14h8v15.5L40.5 14H51L36.8 30.2 52 50h-9.4L28 34.2V50h-8V14Z" />
+      <rect width="64" height="64" rx="16" fill="#2563eb" />
+      <circle cx="22" cy="24" r="6" fill="none" stroke="#fff" strokeWidth="4.2" />
+      <circle cx="42" cy="40" r="6" fill="none" stroke="#fff" strokeWidth="4.2" />
+      <path d="M27 27.5 37 36.5" stroke="#fff" strokeWidth="4.2" strokeLinecap="round" />
+      <circle cx="43" cy="21" r="3.5" fill="#93c5fd" />
     </svg>
   );
 }
 
 export default function Logo({
   size = 'md',
-  title = 'Kairos Club',
-  subtitle = 'ISDT · Integral University',
+  title = 'IdeaLink',
+  subtitle = null,
   to = '/',
   tone = 'dark',
   imageSrc,
@@ -67,12 +55,12 @@ export default function Logo({
       {(title || subtitle) && (
         <span className="leading-tight">
           {title && (
-            <span className={cn('block font-display font-extrabold', s.word, tone === 'light' ? 'text-white' : 'text-slate-900')}>
+            <span className={cn('block font-display font-extrabold tracking-tight', s.word, tone === 'light' ? 'text-white' : 'text-slate-900')}>
               {title}
             </span>
           )}
           {subtitle && (
-            <span className={cn('block font-semibold uppercase tracking-widest', s.sub, 'text-slate-400')}>
+            <span className={cn('block font-medium tracking-wide', s.sub, tone === 'light' ? 'text-slate-400' : 'text-slate-500')}>
               {subtitle}
             </span>
           )}
@@ -83,7 +71,7 @@ export default function Logo({
 
   if (!to) return body;
   return (
-    <Link to={to} aria-label={`${title} — home`} className="inline-flex rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500">
+    <Link to={to} aria-label={`${title} — home`} className="inline-flex rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600">
       {body}
     </Link>
   );

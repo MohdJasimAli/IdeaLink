@@ -12,12 +12,13 @@ import {
   ACCESS_COOKIE, REFRESH_COOKIE, accessCookieOptions, refreshCookieOptions,
 } from '../../utils/jwt.js';
 import { publicUserSelect, pickPublic } from '../../utils/publicUser.js';
+import { uniqueUsername } from '../../utils/slug.js';
 
 const router = Router();
 const DB_DOWN = 'Database unavailable — run migration and check DATABASE_URL';
 
 // Compared against when the email doesn't exist, to keep login timing constant.
-const DUMMY_HASH = bcrypt.hashSync('kairos-timing-equalizer', 12);
+const DUMMY_HASH = bcrypt.hashSync('idealink-timing-equalizer', 12);
 
 function setAuthCookies(res, user) {
   res.cookie(ACCESS_COOKIE, signAccessToken(user), accessCookieOptions());
@@ -26,25 +27,31 @@ function setAuthCookies(res, user) {
 
 router.post('/auth/register', authLimiter, validate(registerSchema), async (req, res) => {
   try {
-    const { phone, ...rest } = req.body;
+    const { phone, college } = req.body;
     const email = req.body.email;
     const existing = await prisma.user.findUnique({ where: { email } });
     if (existing) return fail(res, 'An account with this email already exists', 409);
 
+    const username = await uniqueUsername(prisma, req.body.name);
+
     const user = await prisma.user.create({
       data: {
         name: req.body.name,
+        username,
         email,
         passwordHash: await hashPassword(req.body.password),
-        department: req.body.department,
-        year: req.body.year,
+        college: college || '',
+        department: req.body.department || '',
+        year: req.body.year || '',
         phone: phone || null,
+        membershipStatus: 'MEMBER',
+        openToCollaborate: true,
       },
       select: publicUserSelect,
     });
 
     setAuthCookies(res, user);
-    return ok(res, user, 'Welcome to Kairos! Your account is pending review by the team.', 201);
+    return ok(res, user, 'Welcome to IdeaLink! Your profile is ready.', 201);
   } catch (err) {
     if (err.code === 'P2002') return fail(res, 'An account with this email already exists', 409);
     console.error(err);

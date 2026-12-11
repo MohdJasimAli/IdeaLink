@@ -1,6 +1,5 @@
 /** @type {import('tailwindcss').Config} */
 export default {
-  // relative: true → paths resolve against this config file, not process.cwd().
   content: {
     relative: true,
     files: ['./index.html', './src/**/*.{js,jsx}'],
@@ -12,17 +11,17 @@ export default {
         display: ['"Plus Jakarta Sans"', 'Inter', 'system-ui', 'sans-serif'],
       },
       boxShadow: {
-        card: '0 1px 2px rgba(16,24,40,.04), 0 12px 32px -16px rgba(16,24,40,.18)',
-        'card-hover': '0 2px 4px rgba(16,24,40,.06), 0 20px 40px -18px rgba(79,70,229,.35)',
+        card: '0 1px 2px rgba(15,23,42,.04), 0 8px 24px -12px rgba(15,23,42,.08)',
+        'card-hover': '0 4px 12px rgba(15,23,42,.06), 0 16px 32px -14px rgba(37,99,235,.16)',
       },
       keyframes: {
         'fade-up': {
-          from: { opacity: '0', transform: 'translateY(12px)' },
+          from: { opacity: '0', transform: 'translateY(8px)' },
           to: { opacity: '1', transform: 'translateY(0)' },
         },
         rise: {
-          from: { transform: 'translateY(10px)' },
-          to: { transform: 'translateY(0)' },
+          from: { opacity: '0', transform: 'translateY(8px)' },
+          to: { opacity: '1', transform: 'translateY(0)' },
         },
         'fade-in': {
           from: { opacity: '0' },
@@ -38,10 +37,10 @@ export default {
         },
       },
       animation: {
-        'fade-up': 'fade-up .45s ease-out both',
-        rise: 'rise .45s cubic-bezier(.22,1,.36,1) both',
-        'fade-in': 'fade-in .4s ease-out both',
-        'scale-in': 'scale-in .35s ease-out both',
+        'fade-up': 'fade-up .35s ease-out both',
+        rise: 'rise .35s cubic-bezier(.22,1,.36,1) both',
+        'fade-in': 'fade-in .25s ease-out both',
+        'scale-in': 'scale-in .25s ease-out both',
         'soft-pulse': 'soft-pulse 2s ease-in-out infinite',
       },
     },

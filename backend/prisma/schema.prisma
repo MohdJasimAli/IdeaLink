@@ -7,11 +7,11 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
-// ─── ISDT Kairos Club — MongoDB schema ─────────────────────────────────────
+// ─── IdeaLink — MongoDB schema ───────────────────────────────────────────────
 // MongoDB has no native enums. Enum-like fields are String; allowed values:
 // (mirror any change here in frontend/src/utils/constants.js)
 //
-// Role:              STUDENT | ADMIN          (future: MENTOR, ISDT_REVIEWER)
+// Role:              STUDENT | ADMIN          (future: MENTOR)
 // MembershipStatus:  PENDING | MEMBER | VOLUNTEER | REJECTED
 // IdeaCategory:      WEB_DEVELOPMENT | APP_DEVELOPMENT | AI_ML | DATA_SCIENCE | IOT
 //                    | ROBOTICS | HARDWARE | EMBEDDED_SYSTEMS | CYBERSECURITY | CLOUD
@@ -21,36 +21,51 @@ datasource db {
 // ProjectStatus:     IDEA_SUBMITTED | UNDER_REVIEW | APPROVED | TEAM_FORMATION | DEVELOPMENT
 //                    | TESTING | PROTOTYPE_READY | SHOWCASE | CONNECTED_WITH_ISDT | COMPLETED
 // JoinRequestStatus: PENDING | APPROVED | REJECTED
+// JoinRequestType:   REQUEST | INVITE
 // MemberRole:        LEAD | MEMBER
 
 model User {
-  id               String   @id @default(uuid()) @map("_id")
-  name             String
-  email            String   @unique
-  passwordHash     String
-  role             String   @default("STUDENT")
-  department       String   @default("")
-  year             String   @default("")
-  phone            String?
-  bio              String?
-  skills           Json     @default("[]")
-  interests        Json     @default("[]")
-  githubUrl        String?
-  linkedinUrl      String?
-  membershipStatus String   @default("PENDING")
-  isActive         Boolean  @default(true)
-  createdAt        DateTime @default(now())
-  updatedAt        DateTime @updatedAt
+  id                String   @id @default(uuid()) @map("_id")
+  name              String
+  username          String?
+  email             String   @unique
+  passwordHash      String
+  role              String   @default("STUDENT")
+  college           String   @default("")
+  department        String   @default("")
+  year              String   @default("")
+  phone             String?
+  avatarUrl         String?
+  bio               String?
+  skills            Json     @default("[]")
+  interests         Json     @default("[]")
+  achievements      Json     @default("[]")
+  githubUrl         String?
+  linkedinUrl       String?
+  portfolioUrl      String?
+  openToCollaborate Boolean  @default(true)
+  hackathonReady    Boolean  @default(false)
+  membershipStatus  String   @default("PENDING")
+  isActive          Boolean  @default(true)
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
 
-  ideas            Idea[]            @relation("IdeaSubmitter")
-  ledProjects      Project[]         @relation("ProjectLead")
-  memberships      ProjectMember[]
-  projectUpdates   ProjectUpdate[]
-  joinRequests     JoinRequest[]     @relation("Applicant")
-  reviewedRequests JoinRequest[]     @relation("Reviewer")
-  announcements    Announcement[]
-  eventRegs        EventRegistration[]
+  ideas              Idea[]              @relation("IdeaSubmitter")
+  ledProjects        Project[]           @relation("ProjectLead")
+  memberships        ProjectMember[]
+  projectUpdates     ProjectUpdate[]
+  joinRequests       JoinRequest[]       @relation("Applicant")
+  reviewedRequests   JoinRequest[]       @relation("Reviewer")
+  sentInvites        JoinRequest[]       @relation("Inviter")
+  announcements      Announcement[]
+  eventRegs          EventRegistration[]
+  comments           Comment[]
+  reactions          Reaction[]
+  communityPosts     CommunityPost[]
+  notifications      Notification[]      @relation("NotificationRecipient")
+  actedNotifications Notification[]      @relation("NotificationActor")
 
+  @@index([username])
   @@map("users")
 }
 
@@ -64,18 +79,23 @@ model Idea {
   techStack           Json      @default("[]")
   requiredSkills      Json      @default("[]")
   supportNeeded       Json      @default("[]")
+  tags                Json      @default("[]")
+  images              Json      @default("[]")
   currentStage        String    @default("JUST_AN_IDEA")
   hasExistingTeam     Boolean   @default(false)
   existingTeamMembers String?
+  openToCollaboration Boolean   @default(true)
   demoLink            String?
-  status              String    @default("PENDING_REVIEW")
+  status              String    @default("APPROVED")
   reviewerNote        String?
-  isPublic            Boolean   @default(false)
+  isPublic            Boolean   @default(true)
   viewCount           Int       @default(0)
+  likeCount           Int       @default(0)
   submitterId         String
   submitter           User      @relation("IdeaSubmitter", fields: [submitterId], references: [id], onDelete: Cascade)
   project             Project?
   joinRequests        JoinRequest[]
+  comments            Comment[]
   createdAt           DateTime  @default(now())
   updatedAt           DateTime  @updatedAt
 
@@ -86,28 +106,34 @@ model Idea {
 }
 
 model Project {
-  id           String    @id @default(uuid()) @map("_id")
-  name         String
-  description  String
-  problem      String
-  solution     String
-  category     String
-  technologies Json      @default("[]")
-  status       String    @default("IDEA_SUBMITTED")
-  progress     Int       @default(0)
-  githubUrl    String?
-  demoUrl      String?
-  images       Json      @default("[]")
-  isFeatured   Boolean   @default(false)
-  leadId       String?
-  lead         User?     @relation("ProjectLead", fields: [leadId], references: [id], onDelete: SetNull)
-  sourceIdeaId String?   @unique
-  sourceIdea   Idea?     @relation(fields: [sourceIdeaId], references: [id], onDelete: SetNull)
-  members      ProjectMember[]
-  updates      ProjectUpdate[]
-  joinRequests JoinRequest[]
-  createdAt    DateTime  @default(now())
-  updatedAt    DateTime  @updatedAt
+  id                  String    @id @default(uuid()) @map("_id")
+  name                String
+  description         String
+  problem             String
+  solution            String
+  category            String
+  technologies        Json      @default("[]")
+  requiredSkills      Json      @default("[]")
+  status              String    @default("TEAM_FORMATION")
+  progress            Int       @default(0)
+  githubUrl           String?
+  demoUrl             String?
+  coverImage          String?
+  images              Json      @default("[]")
+  openToCollaboration Boolean   @default(true)
+  hackathonTag        String?
+  isFeatured          Boolean   @default(false)
+  likeCount           Int       @default(0)
+  leadId              String?
+  lead                User?     @relation("ProjectLead", fields: [leadId], references: [id], onDelete: SetNull)
+  sourceIdeaId        String?   @unique
+  sourceIdea          Idea?     @relation(fields: [sourceIdeaId], references: [id], onDelete: SetNull)
+  members             ProjectMember[]
+  updates             ProjectUpdate[]
+  joinRequests        JoinRequest[]
+  comments            Comment[]
+  createdAt           DateTime  @default(now())
+  updatedAt           DateTime  @updatedAt
 
   @@index([status])
   @@index([category])
@@ -115,13 +141,14 @@ model Project {
 }
 
 model ProjectMember {
-  id        String   @id @default(uuid()) @map("_id")
-  projectId String
-  project   Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
-  userId    String
-  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  role      String   @default("MEMBER")
-  joinedAt  DateTime @default(now())
+  id             String   @id @default(uuid()) @map("_id")
+  projectId      String
+  project        Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  userId         String
+  user           User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  role           String   @default("MEMBER")
+  responsibility String?
+  joinedAt       DateTime @default(now())
 
   @@unique([projectId, userId])
   @@map("project_members")
@@ -145,12 +172,16 @@ model ProjectUpdate {
 
 model JoinRequest {
   id            String   @id @default(uuid()) @map("_id")
+  type          String   @default("REQUEST")
   projectId     String?
   project       Project? @relation(fields: [projectId], references: [id], onDelete: Cascade)
   ideaId        String?
   idea          Idea?    @relation(fields: [ideaId], references: [id], onDelete: Cascade)
   applicantId   String
   applicant     User     @relation("Applicant", fields: [applicantId], references: [id], onDelete: Cascade)
+  invitedById   String?
+  invitedBy     User?    @relation("Inviter", fields: [invitedById], references: [id], onDelete: SetNull)
+  proposedRole  String?
   message       String
   skillsOffered Json     @default("[]")
   status        String   @default("PENDING")
@@ -240,4 +271,79 @@ model ContactMessage {
   createdAt DateTime @default(now())
 
   @@map("contact_messages")
+}
+
+model CommunityPost {
+  id        String    @id @default(uuid()) @map("_id")
+  authorId  String
+  author    User      @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  type      String    @default("DISCUSSION")
+  title     String
+  body      String
+  tags      Json      @default("[]")
+  imageUrl  String?
+  projectId String?
+  ideaId    String?
+  likeCount Int       @default(0)
+  comments  Comment[]
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+
+  @@index([type])
+  @@index([authorId])
+  @@map("community_posts")
+}
+
+model Comment {
+  id        String         @id @default(uuid()) @map("_id")
+  body      String
+  authorId  String
+  author    User           @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  ideaId    String?
+  idea      Idea?          @relation(fields: [ideaId], references: [id], onDelete: Cascade)
+  projectId String?
+  project   Project?       @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  postId    String?
+  post      CommunityPost? @relation(fields: [postId], references: [id], onDelete: Cascade)
+  parentId  String?
+  parent    Comment?       @relation("CommentReplies", fields: [parentId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  replies   Comment[]      @relation("CommentReplies")
+  createdAt DateTime       @default(now())
+  updatedAt DateTime       @updatedAt
+
+  @@index([ideaId])
+  @@index([projectId])
+  @@index([postId])
+  @@map("comments")
+}
+
+model Reaction {
+  id         String   @id @default(uuid()) @map("_id")
+  userId     String
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  targetType String
+  targetId   String
+  kind       String
+  createdAt  DateTime @default(now())
+
+  @@unique([userId, targetType, targetId, kind])
+  @@index([targetType, targetId, kind])
+  @@map("reactions")
+}
+
+model Notification {
+  id        String   @id @default(uuid()) @map("_id")
+  userId    String
+  user      User     @relation("NotificationRecipient", fields: [userId], references: [id], onDelete: Cascade)
+  actorId   String?
+  actor     User?    @relation("NotificationActor", fields: [actorId], references: [id], onDelete: SetNull)
+  type      String
+  title     String
+  message   String
+  link      String?
+  isRead    Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  @@index([userId, isRead])
+  @@map("notifications")
 }

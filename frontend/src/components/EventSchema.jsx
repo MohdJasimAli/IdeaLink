@@ -3,14 +3,14 @@ import { useEffect } from 'react';
 /** Adds an Event JSON-LD block once event data is available. */
 export default function EventSchema({ event }) {
   useEffect(() => {
-    const existing = document.getElementById('kairos-event-schema');
+    const existing = document.getElementById('idealink-event-schema');
     if (!event) {
       existing?.remove();
       return undefined;
     }
 
     const script = existing ?? document.createElement('script');
-    script.id = 'kairos-event-schema';
+    script.id = 'idealink-event-schema';
     script.type = 'application/ld+json';
     script.textContent = JSON.stringify({
       '@context': 'https://schema.org',

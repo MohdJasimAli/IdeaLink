@@ -1,56 +1,38 @@
 import { Link } from 'react-router-dom';
 import Logo from './Logo.jsx';
 
-const QUICK = [
-  { to: '/about', label: 'About Kairos' },
-  { to: '/how-it-works', label: 'How It Works' },
+const DISCOVER = [
   { to: '/ideas', label: 'Explore Ideas' },
-  { to: '/projects', label: 'Projects' },
+  { to: '/projects', label: 'Explore Projects' },
+  { to: '/collaborators', label: 'Find Collaborators' },
+  { to: '/community', label: 'Community Feed' },
 ];
-const COMMUNITY = [
-  { to: '/events', label: 'Events' },
-  { to: '/team', label: 'Our Team' },
-  { to: '/join', label: 'Join / Volunteer' },
+
+const PLATFORM = [
+  { to: '/how-it-works', label: 'How It Works' },
+  { to: '/events', label: 'Events & Hackathons' },
+  { to: '/about', label: 'About IdeaLink' },
   { to: '/contact', label: 'Contact' },
 ];
-const PATHWAY = ['Students', 'Kairos Club', 'ISDT', 'INTACT'];
 
 export default function Footer() {
   return (
-    <footer className="bg-slate-950 text-slate-300" aria-label="Site footer">
-      <div className="border-b border-white/5">
-        <nav className="container-page flex flex-wrap items-center justify-center gap-x-3 gap-y-2 py-4 text-sm" aria-label="Kairos pathway">
-          {PATHWAY.map((step, index) => (
-            <span key={step} className="flex items-center gap-3">
-              <span className={index === 1 ? 'font-semibold text-indigo-400' : 'text-slate-400'}>{step}</span>
-              {index < PATHWAY.length - 1 && <span className="text-slate-600" aria-hidden="true">→</span>}
-            </span>
-          ))}
-        </nav>
-      </div>
+    <footer className="border-t border-slate-200 bg-slate-900 text-slate-300" aria-label="Site footer">
       <div className="container-page grid gap-10 py-12 sm:grid-cols-2 lg:grid-cols-4">
-        <div>
-          <Logo tone="light" subtitle={null} />
-          <p className="mt-4 text-sm leading-relaxed text-slate-400">
-            A student-driven development & innovation initiative — the nurturing bridge between
-            talented students and ISDT, Department of Computer Science, Integral University.
+        <div className="lg:col-span-2">
+          <Logo tone="light" subtitle="Open Innovation &amp; Collaboration" />
+          <p className="mt-4 max-w-md text-sm leading-relaxed text-slate-400">
+            IdeaLink connects creators, developers, designers, and innovators everywhere to share
+            bold ideas, form balanced teams, showcase working projects, and build together.
           </p>
         </div>
-        <FooterColumn title="Platform" links={QUICK} />
-        <FooterColumn title="Community" links={COMMUNITY} />
-        <section aria-labelledby="footer-contact-heading">
-          <h2 id="footer-contact-heading" className="text-sm font-bold uppercase tracking-wider text-slate-400">Get in touch</h2>
-          <ul className="mt-4 space-y-2 text-sm text-slate-400">
-            <li>Dept. of Computer Science</li>
-            <li>Integral University, Lucknow</li>
-            <li>kairos@isdt.club (coming soon)</li>
-          </ul>
-        </section>
+        <FooterColumn title="Discover" links={DISCOVER} />
+        <FooterColumn title="Platform" links={PLATFORM} />
       </div>
-      <div className="border-t border-white/5">
-        <div className="safe-bottom container-page flex flex-col items-center justify-between gap-2 py-5 text-center text-xs text-slate-500 sm:flex-row sm:text-left">
-          <p>© {new Date().getFullYear()} ISDT Kairos Club. Built for students, by students.</p>
-          <p>Ideas + People + Technology + Development + Impact</p>
+      <div className="border-t border-white/10">
+        <div className="safe-bottom container-page flex flex-col items-center justify-between gap-2 py-5 text-center text-xs text-slate-400 sm:flex-row sm:text-left">
+          <p>© {new Date().getFullYear()} IdeaLink. Built for innovators and collaborators everywhere.</p>
+          <p>Ideas · Teams · Projects · Community</p>
         </div>
       </div>
     </footer>
@@ -60,11 +42,11 @@ export default function Footer() {
 function FooterColumn({ title, links }) {
   return (
     <nav aria-label={title}>
-      <h2 className="text-sm font-bold uppercase tracking-wider text-slate-400">{title}</h2>
+      <h2 className="text-xs font-bold uppercase tracking-wider text-slate-400">{title}</h2>
       <ul className="mt-4 space-y-2.5">
         {links.map((link) => (
           <li key={link.to}>
-            <Link to={link.to} className="inline-flex min-h-9 items-center text-sm text-slate-400 transition hover:text-white">
+            <Link to={link.to} className="inline-flex min-h-8 items-center text-sm text-slate-300 transition hover:text-white">
               {link.label}
             </Link>
           </li>

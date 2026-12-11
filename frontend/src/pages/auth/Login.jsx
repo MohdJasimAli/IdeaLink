@@ -46,11 +46,11 @@ export default function Login() {
   }
 
   return (
-    <div className="container-page flex justify-center py-16">
+    <div className="container-page flex justify-center py-14">
       <Card className="w-full max-w-md">
-        <p className="text-xs font-bold uppercase tracking-[0.2em] text-indigo-600">Welcome back</p>
-        <h1 className="mt-1.5 text-2xl font-extrabold">Log in to Kairos</h1>
-        <p className="mt-1 text-sm text-slate-500">Access your ideas, projects, and profile.</p>
+        <p className="text-xs font-bold uppercase tracking-[0.18em] text-blue-600">Welcome back</p>
+        <h1 className="mt-1.5 text-2xl font-extrabold text-slate-900">Sign in to IdeaLink</h1>
+        <p className="mt-1 text-sm text-slate-500">Access your dashboard, ideas, teams, and notifications.</p>
 
         <form onSubmit={onSubmit} noValidate className="mt-6 space-y-4">
           {serverError && <Alert variant="error">{serverError}</Alert>}
@@ -62,7 +62,7 @@ export default function Login() {
               value={form.email}
               invalid={!!errors.email}
               onChange={(e) => setForm({ ...form, email: e.target.value })}
-              placeholder="jane@college.edu"
+              placeholder="alex@university.edu"
             />
           </Field>
           <Field label="Password" htmlFor="l-password" required error={errors.password}>
@@ -77,13 +77,13 @@ export default function Login() {
             />
           </Field>
           <Button type="submit" isLoading={submitting} className="w-full">
-            Log in
+            Sign in
           </Button>
         </form>
 
         <p className="mt-5 text-center text-sm text-slate-500">
-          New here?{' '}
-          <Link to="/register" className="font-semibold text-indigo-600 hover:underline">
+          New to IdeaLink?{' '}
+          <Link to="/register" className="font-semibold text-blue-600 hover:underline">
             Create an account
           </Link>
         </p>

@@ -13,13 +13,17 @@ export const createIdeaSchema = z.object({
   expectedImpact: z.string().trim().min(10, 'Tell us the expected impact (min 10 characters)').max(3000),
   techStack: z.array(z.string().trim().max(50)).max(20).default([]),
   requiredSkills: z.array(z.string().trim().max(50)).max(20).default([]),
+  tags: z.array(z.string().trim().max(40)).max(15).default([]),
+  images: z.array(z.string().trim().url('Must be a valid image URL')).max(6).default([]),
   supportNeeded: z
     .array(inList(SUPPORT_OPTIONS, 'Unknown support option'))
     .min(1, 'Pick at least one type of support')
-    .max(SUPPORT_OPTIONS.length),
+    .max(SUPPORT_OPTIONS.length)
+    .default(['Team Members']),
   currentStage: inList(IDEA_STAGES, 'Unknown stage').default('JUST_AN_IDEA'),
   hasExistingTeam: z.boolean().default(false),
   existingTeamMembers: z.string().trim().max(1000).optional(),
+  openToCollaboration: z.boolean().default(true),
   demoLink: urlOrEmpty.optional(),
 });
 

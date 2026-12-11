@@ -13,7 +13,7 @@ router.get('/health', async (req, res) => {
     db = 'disconnected: ' + e.message;
   }
   const status = db === 'connected' ? 200 : 503;
-  return ok(res, { service: 'kairos-backend', db, time: new Date().toISOString() }, status === 200 ? 'Backend is running' : 'Backend database is unavailable', status);
+  return ok(res, { service: 'idealink-backend', db, time: new Date().toISOString() }, status === 200 ? 'Backend is running' : 'Backend database is unavailable', status);
 });
 
 export default router;

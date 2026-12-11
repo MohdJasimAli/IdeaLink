@@ -1,8 +1,8 @@
 {
-  "name": "isdt-kairos-club",
+  "name": "idealink",
   "version": "0.1.0",
   "private": true,
-  "description": "ISDT Kairos Club monorepo root. backend/ and frontend/ deploy as separate services (Render API + static web), and the API also serves frontend/dist when it is built (`npm install` at the root builds both), giving a zero-config single-service deployment.",
+  "description": "IdeaLink monorepo root. `npm install` builds both backend (Prisma client) and frontend (`frontend/dist`), and `npm start` runs the Express server serving both the API and the built SPA.",
   "engines": {
     "node": ">=20"
   },

@@ -17,7 +17,7 @@
   }
 
   body {
-    @apply min-h-screen overflow-x-hidden bg-slate-50 font-sans text-slate-800 antialiased;
+    @apply min-h-screen overflow-x-hidden bg-slate-50 font-sans text-slate-700 antialiased;
     -webkit-tap-highlight-color: transparent;
   }
 
@@ -38,7 +38,7 @@
   }
 
   a {
-    @apply transition-colors duration-200;
+    @apply transition-colors duration-150;
     touch-action: manipulation;
   }
 
@@ -52,12 +52,12 @@
   }
 
   :where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
-    outline: 3px solid rgb(99 102 241 / 0.65);
-    outline-offset: 3px;
+    outline: 2px solid rgb(37 99 235 / 0.75);
+    outline-offset: 2px;
   }
 
   ::selection {
-    @apply bg-indigo-100 text-indigo-900;
+    @apply bg-blue-100 text-blue-950;
   }
 }
 
@@ -68,7 +68,7 @@
   }
 
   .skip-link {
-    @apply fixed left-4 top-3 z-[100] -translate-y-20 rounded-lg bg-slate-950 px-4 py-2 text-sm font-semibold text-white shadow-lg transition-transform;
+    @apply fixed left-4 top-3 z-[100] -translate-y-20 rounded-lg bg-slate-900 px-4 py-2 text-sm font-semibold text-white shadow-lg transition-transform;
   }
 
   .skip-link:focus {
@@ -127,20 +127,12 @@
 }
 
 @layer utilities {
-  .text-gradient {
-    @apply bg-gradient-to-r from-indigo-600 via-violet-600 to-teal-500 bg-clip-text text-transparent;
+  .text-accent {
+    @apply text-blue-600;
   }
 
   .card-hover {
-    @apply transition duration-200 hover:-translate-y-1 hover:shadow-card-hover;
-  }
-}
-
-@media (forced-colors: active) {
-  .text-gradient {
-    background: none;
-    color: CanvasText;
-    -webkit-text-fill-color: currentColor;
+    @apply transition duration-200 hover:-translate-y-0.5 hover:shadow-card-hover hover:ring-blue-200;
   }
 }
 

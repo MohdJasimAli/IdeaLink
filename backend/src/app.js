@@ -22,6 +22,10 @@ import requestRoutes from './modules/requests/requests.routes.js';
 import adminRoutes from './modules/admin/admin.routes.js';
 import eventManageRoutes from './modules/events/events.manage.routes.js';
 import announcementManageRoutes from './modules/announcements/announcements.manage.routes.js';
+import socialRoutes from './modules/social/social.routes.js';
+import communityRoutes from './modules/community/community.routes.js';
+import notificationRoutes from './modules/notifications/notifications.routes.js';
+import dashboardRoutes from './modules/dashboard/dashboard.routes.js';
 
 const app = express();
 
@@ -57,6 +61,10 @@ app.use('/api/v1', ideaRoutes);
 app.use('/api/v1', adminRoutes);
 app.use('/api/v1', eventManageRoutes);
 app.use('/api/v1', announcementManageRoutes);
+app.use('/api/v1', socialRoutes);
+app.use('/api/v1', communityRoutes);
+app.use('/api/v1', notificationRoutes);
+app.use('/api/v1', dashboardRoutes);
 
 // Rate limiting applies to the API only — static assets must not consume the budget.
 app.use('/api/v1', apiLimiter);

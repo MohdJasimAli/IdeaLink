@@ -8,10 +8,9 @@ import Logo from '../components/Logo.jsx';
 
 const NAV = [
   { to: '/admin', label: 'Overview', end: true },
+  { to: '/admin/users', label: 'Users' },
   { to: '/admin/ideas', label: 'Ideas' },
   { to: '/admin/projects', label: 'Projects' },
-  { to: '/admin/students', label: 'Students' },
-  { to: '/admin/requests', label: 'Applications' },
   { to: '/admin/events', label: 'Events' },
   { to: '/admin/announcements', label: 'Announcements' },
   { to: '/admin/messages', label: 'Messages' },
@@ -118,7 +117,7 @@ export default function AdminLayout() {
         role={open ? 'dialog' : undefined}
       >
         <div className="px-5 py-5">
-          <Logo tone="light" title="Kairos Admin" subtitle="ISDT Club" />
+          <Logo tone="light" title="IdeaLink Admin" subtitle="Moderation & Ops" />
         </div>
         <nav className="space-y-1 px-3 pb-8" aria-label="Admin sections">
           {NAV.map((item) => (

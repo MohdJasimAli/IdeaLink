@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
 
-const SITE_NAME = 'ISDT Kairos Club';
+const SITE_NAME = 'IdeaLink';
 
 function setMeta(selector, attributes) {
   let element = document.head.querySelector(selector);
@@ -11,13 +11,12 @@ function setMeta(selector, attributes) {
   Object.entries(attributes).forEach(([name, value]) => element.setAttribute(name, value));
 }
 
-/** Optional page-level metadata for records that load after the route shell renders. */
 export default function usePageSeo({ title, description, type = 'website' } = {}) {
   useEffect(() => {
     if (!title) return;
     const fullTitle = `${title} | ${SITE_NAME}`;
     const rawDescription = typeof description === 'string' ? description.trim() : '';
-    const cleanDescription = rawDescription || `Explore this ${title.toLowerCase()} on ${SITE_NAME}.`;
+    const cleanDescription = rawDescription || `Explore ${title} on ${SITE_NAME}.`;
 
     document.title = fullTitle;
     setMeta('meta[name="description"]', { name: 'description', content: cleanDescription.slice(0, 160) });

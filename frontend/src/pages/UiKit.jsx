@@ -19,11 +19,11 @@ export default function UiKit() {
 
   return (
     <div className="container-page py-14">
-      <h1 className="sr-only">Kairos Club UI kit</h1>
+      <h1 className="sr-only">IdeaLink UI kit</h1>
       <SectionHeading
         eyebrow="Design system"
         title="UI Kit"
-        description="Every reusable component, live. Used across the Kairos Club experience."
+        description="Reusable interface components used across IdeaLink."
       />
 
       <section className="mt-10 space-y-4">

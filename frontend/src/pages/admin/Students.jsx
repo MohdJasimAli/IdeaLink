@@ -1,6 +1,8 @@
 import { useState } from 'react';
+import { Link } from 'react-router-dom';
 import { AdminPage, Toolbar, Table, Th, Pager } from '../../components/admin/ui.jsx';
 import Badge from '../../components/ui/Badge.jsx';
+import Button from '../../components/ui/Button.jsx';
 import Input from '../../components/ui/Input.jsx';
 import Select from '../../components/ui/Select.jsx';
 import Alert from '../../components/ui/Alert.jsx';
@@ -8,20 +10,18 @@ import { LoadingState } from '../../components/ui/Spinner.jsx';
 import useFetch from '../../hooks/useFetch.js';
 import useDebouncedValue from '../../hooks/useDebouncedValue.js';
 import client from '../../api/client.js';
-import { MEMBERSHIP_STATUSES } from '../../utils/constants.js';
-
-const MEMBER_TONES = { PENDING: 'warning', MEMBER: 'success', VOLUNTEER: 'info', REJECTED: 'danger' };
 
 export default function AdminStudents() {
-  const [filters, setFilters] = useState({ search: '', membershipStatus: '', role: '' });
+  const [filters, setFilters] = useState({ search: '', isActive: '', role: '' });
   const [page, setPage] = useState(1);
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
+  const [busyId, setBusyId] = useState('');
   const debouncedSearch = useDebouncedValue(filters.search);
 
   const { data, loading, error: fetchError, refetch } = useFetch('/admin/users', {
     search: debouncedSearch || undefined,
-    membershipStatus: filters.membershipStatus || undefined,
+    isActive: filters.isActive || undefined,
     role: filters.role || undefined,
     page,
     limit: 20,
@@ -31,6 +31,7 @@ export default function AdminStudents() {
   const totalPages = Math.max(1, Math.ceil((data?.total ?? 0) / (data?.limit ?? 20)));
 
   async function update(userId, patch) {
+    setBusyId(userId);
     setError('');
     setMessage('');
     try {
@@ -39,33 +40,35 @@ export default function AdminStudents() {
       refetch();
     } catch (err) {
       setError(err.userMessage);
-      refetch();
+    } finally {
+      setBusyId('');
     }
   }
 
   return (
-    <AdminPage title="Students" description="Review registrations and manage membership, roles, and access.">
+    <AdminPage title="Users" description="Manage all platform accounts, assign roles, and ban or unban users.">
       <Toolbar>
         <Input
           type="search"
-          placeholder="Search name, email, dept…"
+          placeholder="Search name, @username, email…"
           value={filters.search}
           onChange={(e) => { setFilters({ ...filters, search: e.target.value }); setPage(1); }}
           className="sm:max-w-xs"
-          aria-label="Search students"
+          aria-label="Search users"
         />
-        <Select value={filters.role} onChange={(e) => { setFilters({ ...filters, role: e.target.value }); setPage(1) }} aria-label="Filter by role">
+        <Select value={filters.role} onChange={(e) => { setFilters({ ...filters, role: e.target.value }); setPage(1); }} aria-label="Filter by role">
           <option value="">All roles</option>
-          <option value="STUDENT">Students</option>
+          <option value="STUDENT">Users</option>
           <option value="ADMIN">Admins</option>
         </Select>
         <Select
-          value={filters.membershipStatus}
-          onChange={(e) => { setFilters({ ...filters, membershipStatus: e.target.value }); setPage(1); }}
-          aria-label="Filter by membership"
+          value={filters.isActive}
+          onChange={(e) => { setFilters({ ...filters, isActive: e.target.value }); setPage(1); }}
+          aria-label="Filter by account status"
         >
-          <option value="">All membership</option>
-          {MEMBERSHIP_STATUSES.map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}
+          <option value="">All accounts</option>
+          <option value="true">Active</option>
+          <option value="false">Banned</option>
         </Select>
       </Toolbar>
 
@@ -74,20 +77,25 @@ export default function AdminStudents() {
       {fetchError && <Alert variant="warning" className="mb-4">{fetchError}</Alert>}
 
       {loading ? (
-        <LoadingState label="Loading students…" />
+        <LoadingState label="Loading users…" />
       ) : (
         <>
           <Table
-            columns={['Student', 'Skills', 'Participation', 'Membership', 'Role', 'Active']}
-            empty={items.length === 0 ? 'No students match these filters.' : null}
+            columns={['User', 'Skills', 'Activity', 'Role', 'Status', 'Ban / Unban']}
+            empty={items.length === 0 ? 'No users match these filters.' : null}
           >
             {items.map((user) => (
-              <tr key={user.id} className={user.isActive ? 'hover:bg-slate-50' : 'bg-slate-50/60 hover:bg-slate-100'}>
+              <tr key={user.id} className={user.isActive ? 'hover:bg-slate-50' : 'bg-rose-50/40 hover:bg-rose-50/70'}>
                 <Th>
-                  <p className="font-semibold text-slate-800">{user.name}</p>
-                  <p className="text-xs text-slate-500">{user.email}</p>
-                  <p className="text-xs text-slate-500">{user.department} · {user.year}</p>
-                  {user.role === 'ADMIN' && <Badge variant="gradient" className="mt-1">Admin</Badge>}
+                  <Link to={`/u/${user.username || user.id}`} className="font-semibold text-slate-900 hover:text-blue-600">
+                    {user.name}
+                  </Link>
+                  <p className="text-xs text-slate-500">{user.email}{user.username ? ` · @${user.username}` : ''}</p>
+                  {(user.college || user.department) && (
+                    <p className="text-xs text-slate-400">
+                      {[user.college, user.department, user.year].filter(Boolean).join(' · ')}
+                    </p>
+                  )}
                 </Th>
                 <Th>
                   <div className="flex max-w-[180px] flex-wrap gap-1">
@@ -97,46 +105,43 @@ export default function AdminStudents() {
                     {(user.skills ?? []).length === 0 && <span className="text-xs text-slate-300">—</span>}
                   </div>
                 </Th>
-                <Th className="text-xs">
+                <Th className="text-xs text-slate-600">
                   <p>{user._count?.ideas ?? 0} ideas</p>
-                  <p>{user._count?.memberships ?? 0} teams</p>
-                  <p>{user._count?.joinRequests ?? 0} requests</p>
-                </Th>
-                <Th>
-                  <Select
-                    value={user.membershipStatus}
-                    aria-label={`Membership for ${user.name}`}
-                    onChange={(e) => update(user.id, { membershipStatus: e.target.value })}
-                  >
-                    {MEMBERSHIP_STATUSES.map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}
-                  </Select>
-                  <Badge variant={MEMBER_TONES[user.membershipStatus] ?? 'default'} className="mt-1.5">
-                    {user.membershipStatus.replace(/_/g, ' ')}
-                  </Badge>
+                  <p>{(user._count?.memberships ?? 0) + (user._count?.ledProjects ?? 0)} projects</p>
+                  <p>{user._count?.communityPosts ?? 0} posts</p>
                 </Th>
                 <Th>
                   <Select
                     value={user.role}
                     aria-label={`Role for ${user.name}`}
+                    disabled={busyId === user.id}
                     onChange={(e) => update(user.id, { role: e.target.value })}
                   >
-                    <option value="STUDENT">Student</option>
+                    <option value="STUDENT">User</option>
                     <option value="ADMIN">Admin</option>
                   </Select>
-                  <p className="mt-1 max-w-[150px] text-[11px] leading-snug text-slate-500">
+                  <p className="mt-1 text-[11px] text-slate-400">
                     Joined {new Date(user.createdAt).toLocaleDateString()}
                   </p>
                 </Th>
                 <Th>
-                  <label className="inline-flex min-h-10 min-w-10 cursor-pointer items-center justify-center rounded-lg hover:bg-slate-100">
-                    <input
-                      type="checkbox"
-                      checked={user.isActive}
-                      aria-label={`Active state for ${user.name}`}
-                      onChange={(e) => update(user.id, { isActive: e.target.checked })}
-                      className="size-5 rounded accent-indigo-600"
-                    />
-                  </label>
+                  <Badge variant={user.isActive ? 'success' : 'danger'} dot>
+                    {user.isActive ? 'Active' : 'Banned'}
+                  </Badge>
+                </Th>
+                <Th>
+                  <Button
+                    size="sm"
+                    variant={user.isActive ? 'danger' : 'secondary'}
+                    isLoading={busyId === user.id}
+                    onClick={() => {
+                      const action = user.isActive ? 'Ban' : 'Unban';
+                      if (!window.confirm(`${action} ${user.name}?`)) return;
+                      update(user.id, { isActive: !user.isActive });
+                    }}
+                  >
+                    {user.isActive ? 'Ban user' : 'Unban'}
+                  </Button>
                 </Th>
               </tr>
             ))}

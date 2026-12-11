@@ -31,7 +31,7 @@ export default function Events() {
     const seatsLeft = e.maxSeats ? e.maxSeats - (e._count?.registrations ?? 0) : null;
     return (
       <Card interactive as={Link} to={`/events/${e.slug}`} className="flex gap-4">
-        <div className="flex h-fit w-16 shrink-0 flex-col items-center rounded-xl bg-gradient-to-br from-indigo-600 to-violet-600 py-2 text-white">
+        <div className="flex h-fit w-16 shrink-0 flex-col items-center rounded-xl bg-blue-600 py-2 text-white">
           <span className="text-lg font-extrabold leading-none">{d.day}</span>
           <span className="text-[10px] font-bold uppercase">{d.month}</span>
         </div>
@@ -59,7 +59,7 @@ export default function Events() {
       <PageHeader
         eyebrow="Events"
         title="Workshops, hackathons & showcases"
-        description="Everything happening at Kairos — register in one click."
+        description="Everything happening across IdeaLink — register in one click."
       />
       <section className="container-page py-10">
         {error && <Alert variant="warning" title="Events are offline right now">{error}</Alert>}

@@ -1,44 +1,34 @@
 import { useEffect } from 'react';
 import { useLocation } from 'react-router-dom';
 
-const SITE_NAME = 'ISDT Kairos Club';
+const SITE_NAME = 'IdeaLink';
 const DEFAULT_DESCRIPTION =
-  'ISDT Kairos Club is a student idea and innovation platform for turning real problems into teams, prototypes, and impact.';
+  'IdeaLink connects innovators, developers, designers, and creators everywhere to share ideas, showcase projects, and build collaborative teams.';
 
 const ROUTE_META = [
-  { test: (path) => path === '/', title: 'Ideas to Impact', description: DEFAULT_DESCRIPTION },
-  {
-    test: (path) => path === '/about',
-    title: 'About Kairos',
-    description: 'Learn how ISDT Kairos Club connects student talent, ideas, mentorship, and real-world impact.',
-  },
-  {
-    test: (path) => path === '/how-it-works',
-    title: 'How It Works',
-    description: 'See how student ideas move from a real problem to a supported project with the right team.',
-  },
-  { test: (path) => path === '/projects', title: 'Projects', description: 'Explore student projects being built through ISDT Kairos Club.' },
-  {
-    test: (path) => path.startsWith('/projects/'),
-    title: 'Project Details',
-    description: 'Learn about a student project, its progress, technologies, and team on ISDT Kairos Club.',
-  },
-  { test: (path) => path === '/events', title: 'Events', description: 'Find workshops, hackathons, showcases, and other Kairos Club events.' },
-  {
-    test: (path) => path.startsWith('/events/'),
-    title: 'Event Details',
-    description: 'View event details and register with ISDT Kairos Club.',
-  },
-  { test: (path) => path === '/team', title: 'Our Team', description: 'Meet the student team behind ISDT Kairos Club.' },
-  { test: (path) => path === '/contact', title: 'Contact', description: 'Contact the ISDT Kairos Club team with questions, ideas, or collaboration enquiries.' },
-  { test: (path) => path === '/join', title: 'Join Kairos', description: 'Join ISDT Kairos Club and help turn student ideas into meaningful projects.' },
-  { test: (path) => path === '/ideas', title: 'Explore Ideas', description: 'Discover approved student ideas and find a team where your skills can make an impact.' },
-  { test: (path) => path === '/ideas/submit', title: 'Submit an Idea', description: 'Share a real-world problem and proposed solution with the Kairos Club team.' },
-  { test: (path) => path === '/ideas/my', title: 'My Ideas', description: 'Track and manage your ideas on ISDT Kairos Club.' },
-  { test: (path) => path.startsWith('/ideas/edit/'), title: 'Edit Idea', description: 'Update your Kairos Club idea and resubmit it for review.' },
-  { test: (path) => path.startsWith('/ideas/'), title: 'Idea Details', description: 'Explore a student idea, its impact, and the skills needed to build it.' },
-  { test: (path) => path === '/login', title: 'Log In', description: 'Log in to your ISDT Kairos Club account.', private: true },
-  { test: (path) => path === '/register', title: 'Create Account', description: 'Create an account to submit ideas and find a project team.', private: true },
+  { test: (path) => path === '/', title: 'Ideas & Collaboration Platform', description: DEFAULT_DESCRIPTION },
+  { test: (path) => path === '/about', title: 'About IdeaLink', description: 'Learn how IdeaLink connects innovators, builders, and teams everywhere.' },
+  { test: (path) => path === '/how-it-works', title: 'How It Works', description: 'See how ideas turn into active project teams on IdeaLink.' },
+  { test: (path) => path === '/projects', title: 'Explore Projects', description: 'Discover software, hardware, and creative projects on IdeaLink.' },
+  { test: (path) => path.startsWith('/projects/'), title: 'Project Details', description: 'Explore project stack, team roles, progress updates, and collaboration openings.' },
+  { test: (path) => path === '/ideas', title: 'Explore Ideas', description: 'Discover innovative ideas and collaborate to build them.' },
+  { test: (path) => path === '/ideas/submit', title: 'Publish an Idea', description: 'Share a problem, proposed solution, and required skills on IdeaLink.', private: true },
+  { test: (path) => path === '/ideas/my', title: 'My Ideas', description: 'Manage your submitted ideas.', private: true },
+  { test: (path) => path.startsWith('/ideas/edit/'), title: 'Edit Idea', description: 'Update your idea details on IdeaLink.', private: true },
+  { test: (path) => path.startsWith('/ideas/'), title: 'Idea Details', description: 'Read the full problem statement, solution, and collaboration requirements.' },
+  { test: (path) => path === '/community', title: 'Community', description: 'Discussions, project updates, questions, and hackathon teammate calls.' },
+  { test: (path) => path === '/collaborators', title: 'Find Collaborators', description: 'Discover builders, designers, and engineers by skill and availability.' },
+  { test: (path) => path === '/workspace', title: 'My Workspace', description: 'Manage your projects, teams, invitations, and collaboration requests.', private: true },
+  { test: (path) => path === '/notifications', title: 'Notifications', description: 'Stay up to date with collaboration requests, replies, and activity.', private: true },
+  { test: (path) => path === '/profile' || path.startsWith('/u/'), title: 'Profile', description: 'Creator portfolio, technical skills, projects, and achievements.' },
+  { test: (path) => path === '/settings', title: 'Settings', description: 'Manage your IdeaLink profile, availability, and security settings.', private: true },
+  { test: (path) => path === '/events', title: 'Events & Hackathons', description: 'Workshops, hackathons, and community innovation events on IdeaLink.' },
+  { test: (path) => path.startsWith('/events/'), title: 'Event Details', description: 'View event details and register on IdeaLink.' },
+  { test: (path) => path === '/team', title: 'Community Organizers', description: 'Meet active contributors and organizers on IdeaLink.' },
+  { test: (path) => path === '/contact', title: 'Contact', description: 'Get in touch with the IdeaLink team.' },
+  { test: (path) => path === '/join', title: 'Join IdeaLink', description: 'Create your builder profile and start collaborating.' },
+  { test: (path) => path === '/login', title: 'Log In', description: 'Log in to your IdeaLink account.', private: true },
+  { test: (path) => path === '/register', title: 'Create Account', description: 'Create your IdeaLink account.', private: true },
 ];
 
 function setMeta(selector, attributes) {
@@ -54,39 +44,28 @@ function getRouteMeta(pathname) {
   const route = ROUTE_META.find((item) => item.test(pathname));
   if (route) return route;
   if (pathname.startsWith('/admin')) {
-    return { title: 'Admin Dashboard', description: 'Manage the ISDT Kairos Club platform.', private: true };
+    return { title: 'Admin Console', description: 'Manage the IdeaLink platform.', private: true };
   }
   if (pathname === '/dashboard' || pathname === '/requests/my') {
-    return { title: 'Student Dashboard', description: 'Manage your Kairos Club activity.', private: true };
+    return { title: 'Dashboard', description: 'Your personalized IdeaLink workspace.', private: true };
   }
-  if (pathname === '/ui-kit') {
-    return { title: 'UI Kit', description: 'ISDT Kairos Club interface components.', private: true };
-  }
-  return {
-    title: 'Page Not Found',
-    description: 'The page you requested could not be found.',
-    private: true,
-  };
+  return { title: 'Page Not Found', description: 'The page you requested could not be found.', private: true };
 }
 
-/** Keeps document metadata in sync with client-side routes without adding a heavy SEO dependency. */
 export default function Seo() {
   const { pathname } = useLocation();
 
   useEffect(() => {
     const route = getRouteMeta(pathname);
-    const isPrivate = route.private || pathname.startsWith('/dashboard') || pathname.startsWith('/requests') || pathname.startsWith('/admin') || pathname.startsWith('/ideas/submit') || pathname.startsWith('/ideas/my') || pathname.startsWith('/ideas/edit');
-    const fullTitle = route.title === 'Ideas to Impact' ? `${SITE_NAME} — Ideas to Impact` : `${route.title} | ${SITE_NAME}`;
+    const isPrivate = route.private || pathname.startsWith('/dashboard') || pathname.startsWith('/workspace') || pathname.startsWith('/requests') || pathname.startsWith('/admin');
+    const fullTitle = pathname === '/' ? `${SITE_NAME} — ${route.title}` : `${route.title} | ${SITE_NAME}`;
     const canonicalUrl = `${window.location.origin}${pathname}`;
 
     document.title = fullTitle;
     document.documentElement.lang = 'en';
 
     setMeta('meta[name="description"]', { name: 'description', content: route.description });
-    setMeta('meta[name="robots"]', {
-      name: 'robots',
-      content: isPrivate ? 'noindex, nofollow' : 'index, follow',
-    });
+    setMeta('meta[name="robots"]', { name: 'robots', content: isPrivate ? 'noindex, nofollow' : 'index, follow' });
     setMeta('meta[property="og:title"]', { property: 'og:title', content: fullTitle });
     setMeta('meta[property="og:description"]', { property: 'og:description', content: route.description });
     setMeta('meta[property="og:type"]', { property: 'og:type', content: 'website' });

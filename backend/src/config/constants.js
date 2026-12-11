@@ -19,6 +19,8 @@ export const PROJECT_STATUSES = [
   'TESTING', 'PROTOTYPE_READY', 'SHOWCASE', 'CONNECTED_WITH_ISDT', 'COMPLETED',
 ];
 
+export const COMMUNITY_POST_TYPES = ['DISCUSSION', 'UPDATE', 'QUESTION', 'HACKATHON'];
+
 // Allowed forward transitions (admin can pick any of these; nothing else).
 export const PROJECT_STATUS_TRANSITIONS = {
   IDEA_SUBMITTED: ['UNDER_REVIEW'],
