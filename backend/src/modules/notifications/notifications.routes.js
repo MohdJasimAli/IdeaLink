@@ -44,14 +44,13 @@ router.patch('/notifications/:id/read', requireAuth, async (req, res) => {
   }
 });
 
-// POST /api/v1/notifications/read-all — mark all notifications read.
+// POST /api/v1/notifications/read-all — mark all as read by removing all notifications for the user.
 router.post('/notifications/read-all', requireAuth, async (req, res) => {
   try {
-    await prisma.notification.updateMany({
-      where: { userId: req.user.id, isRead: false },
-      data: { isRead: true },
+    const result = await prisma.notification.deleteMany({
+      where: { userId: req.user.id },
     });
-    return ok(res, null, 'All notifications marked as read.');
+    return ok(res, { deleted: result.count }, 'All notifications marked as read and cleared.');
   } catch (err) {
     return dbFail(res, err);
   }

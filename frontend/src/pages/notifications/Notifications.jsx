@@ -22,6 +22,7 @@ export default function Notifications() {
     setBusy(true);
     try {
       await client.post('/notifications/read-all');
+      window.dispatchEvent(new CustomEvent('notifications:updated', { detail: { unreadCount: 0 } }));
       refetch();
     } finally {
       setBusy(false);
@@ -32,6 +33,7 @@ export default function Notifications() {
     if (!n.isRead) {
       try {
         await client.patch(`/notifications/${n.id}/read`);
+        window.dispatchEvent(new CustomEvent('notifications:updated'));
       } catch {
         // continue navigation
       }
@@ -51,9 +53,9 @@ export default function Notifications() {
       <div className="container-page max-w-4xl py-8">
         <div className="flex items-center justify-between gap-3">
           <p className="text-sm text-slate-500">
-            {unreadCount > 0 ? `${unreadCount} unread notification${unreadCount === 1 ? '' : 's'}` : 'All caught up'}
+            {unreadCount > 0 ? `${unreadCount} unread notification${unreadCount === 1 ? '' : 's'}` : items.length > 0 ? `${items.length} notification${items.length === 1 ? '' : 's'}` : 'All caught up'}
           </p>
-          {unreadCount > 0 && (
+          {items.length > 0 && (
             <Button size="sm" variant="secondary" isLoading={busy} onClick={markAllRead}>
               Mark all as read
             </Button>

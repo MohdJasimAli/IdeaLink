@@ -58,6 +58,7 @@ model User {
   reviewedRequests   JoinRequest[]       @relation("Reviewer")
   sentInvites        JoinRequest[]       @relation("Inviter")
   announcements      Announcement[]
+  hostedEvents       Event[]             @relation("EventOrganizer")
   eventRegs          EventRegistration[]
   comments           Comment[]
   reactions          Reaction[]
@@ -197,20 +198,25 @@ model JoinRequest {
 }
 
 model Event {
-  id            String              @id @default(uuid()) @map("_id")
-  title         String
-  slug          String              @unique
-  description   String
-  venue         String?
-  startsAt      DateTime
-  endsAt        DateTime?
-  imageUrl      String?
-  isPublished   Boolean             @default(false)
-  maxSeats      Int?
-  registrations EventRegistration[]
-  createdAt     DateTime            @default(now())
-  updatedAt     DateTime            @updatedAt
+  id             String              @id @default(uuid()) @map("_id")
+  title          String
+  slug           String              @unique
+  description    String
+  venue          String?
+  startsAt       DateTime
+  endsAt         DateTime?
+  imageUrl       String?
+  isPublished    Boolean             @default(false)
+  approvalStatus String?
+  reviewNote     String?
+  organizerId    String?
+  organizer      User?               @relation("EventOrganizer", fields: [organizerId], references: [id], onDelete: SetNull)
+  maxSeats       Int?
+  registrations  EventRegistration[]
+  createdAt      DateTime            @default(now())
+  updatedAt      DateTime            @updatedAt
 
+  @@index([organizerId])
   @@map("events")
 }
 

@@ -98,7 +98,15 @@ export default function EventDetail() {
             <div className="mt-6 grid gap-3 border-t border-slate-100 pt-5 text-sm sm:grid-cols-2">
               <p><span className="block text-xs font-bold uppercase text-slate-500">Date</span><time dateTime={event.startsAt}>{d.toLocaleDateString('en', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}</time></p>
               <p><span className="block text-xs font-bold uppercase text-slate-500">Time</span><time dateTime={event.startsAt}>{d.toLocaleTimeString('en', { hour: '2-digit', minute: '2-digit' })}</time>{event.endsAt ? <> – <time dateTime={event.endsAt}>{new Date(event.endsAt).toLocaleTimeString('en', { hour: '2-digit', minute: '2-digit' })}</time></> : ''}</p>
-              {event.venue && <p className="sm:col-span-2"><span className="block text-xs font-bold uppercase text-slate-500">Venue</span>{event.venue}</p>}
+              {event.venue && <p><span className="block text-xs font-bold uppercase text-slate-500">Venue</span>{event.venue}</p>}
+              {event.organizer?.name && (
+                <p>
+                  <span className="block text-xs font-bold uppercase text-slate-500">Hosted by</span>
+                  <Link to={`/u/${event.organizer.username || event.organizer.id}`} className="font-semibold text-blue-600 hover:underline">
+                    {event.organizer.name}
+                  </Link>
+                </p>
+              )}
             </div>
           </Card>
         </div>

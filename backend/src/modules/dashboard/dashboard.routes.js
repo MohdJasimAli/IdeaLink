@@ -36,6 +36,7 @@ router.get('/dashboard', requireAuth, async (req, res) => {
       collaboratorsPool,
       recentNotifications,
       unreadNotifications,
+      announcements,
     ] = await Promise.all([
       prisma.idea.count({ where: { submitterId: userId } }),
       prisma.project.findMany({
@@ -105,6 +106,12 @@ router.get('/dashboard', requireAuth, async (req, res) => {
         include: { actor: { select: { id: true, name: true, username: true, avatarUrl: true } } },
       }),
       prisma.notification.count({ where: { userId, isRead: false } }),
+      prisma.announcement.findMany({
+        where: { isPublished: true },
+        orderBy: [{ isPinned: 'desc' }, { createdAt: 'desc' }],
+        take: 5,
+        select: { id: true, title: true, body: true, isPinned: true, publishedAt: true, createdAt: true },
+      }),
     ]);
 
     // Incoming requests for projects/ideas owned or led by user
@@ -178,6 +185,7 @@ router.get('/dashboard', requireAuth, async (req, res) => {
       recentProjects,
       suggestedCollaborators,
       recentNotifications,
+      announcements,
     });
   } catch (err) {
     console.error(err);

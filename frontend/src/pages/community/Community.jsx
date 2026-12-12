@@ -51,10 +51,12 @@ export default function Community() {
     page,
     limit: 15,
   });
+  const { data: announcementsData } = useFetch('/announcements', { limit: 3 });
 
   const items = data?.items ?? [];
   const total = data?.total ?? 0;
   const totalPages = Math.max(1, Math.ceil(total / (data?.limit || 15)));
+  const announcements = Array.isArray(announcementsData) ? announcementsData : [];
 
   function openNewPost() {
     if (!user) {
@@ -110,6 +112,25 @@ export default function Community() {
       />
 
       <div className="container-page max-w-5xl py-8">
+        {announcements.length > 0 && (
+          <div className="mb-6 space-y-2.5">
+            {announcements.map((ann) => (
+              <Card key={ann.id} padded={false} className="bg-blue-50/60 p-4 ring-blue-200/80">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Badge variant="info">{ann.isPinned ? 'Pinned Notice' : 'Announcement'}</Badge>
+                    <p className="text-sm font-bold text-slate-900">{ann.title}</p>
+                  </div>
+                  <span className="text-xs text-slate-500">
+                    {new Date(ann.publishedAt || ann.createdAt).toLocaleDateString()}
+                  </span>
+                </div>
+                <p className="mt-1.5 whitespace-pre-line text-sm text-slate-700">{ann.body}</p>
+              </Card>
+            ))}
+          </div>
+        )}
+
         {/* Controls */}
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex flex-wrap gap-2">

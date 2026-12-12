@@ -3,6 +3,15 @@ import { IDEA_CATEGORIES, PROJECT_STATUSES } from '../config/constants.js';
 
 const inList = (list, message) => z.string().refine((v) => list.includes(v), { message });
 
+const normalizeOptionalUrl = (v) => {
+  if (typeof v !== 'string') return v;
+  const s = v.trim();
+  if (!s) return '';
+  return /^https?:\/\//i.test(s) ? s : `https://${s}`;
+};
+
+const optionalUrl = z.preprocess(normalizeOptionalUrl, z.union([z.string().url(), z.literal('')])).optional();
+
 export const adminUserUpdateSchema = z
   .object({
     membershipStatus: z.enum(['PENDING', 'MEMBER', 'VOLUNTEER', 'REJECTED']).optional(),
@@ -29,13 +38,18 @@ export const eventSchema = z.object({
   venue: z.string().trim().max(200).optional(),
   startsAt: z.coerce.date(),
   endsAt: z.coerce.date().optional(),
-  imageUrl: z.union([z.string().trim().url(), z.literal('')]).optional(),
+  imageUrl: optionalUrl,
   maxSeats: z.coerce.number().int().min(1).max(5000).optional(),
   isPublished: z.boolean().optional(),
 });
 
 export const eventUpdateSchema = eventSchema.partial().refine((o) => Object.keys(o).length > 0, {
   message: 'Nothing to update',
+});
+
+export const eventReviewSchema = z.object({
+  action: z.enum(['APPROVE', 'REJECT']),
+  note: z.string().trim().max(500).optional(),
 });
 
 export const publishSchema = z.object({ isPublished: z.boolean() });

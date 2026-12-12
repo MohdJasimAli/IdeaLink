@@ -22,7 +22,7 @@ router.get('/admin/stats', async (req, res) => {
     const [
       totalUsers, admins, activeUsers, bannedUsers,
       ideasTotal, projectsActive, projectsCompleted,
-      postsTotal, eventsTotal, eventsPublished, messagesUnread,
+      postsTotal, eventsTotal, eventsPublished, eventsPending, messagesUnread,
       recentUsers,
     ] = await Promise.all([
       prisma.user.count(),
@@ -35,6 +35,7 @@ router.get('/admin/stats', async (req, res) => {
       prisma.communityPost.count(),
       prisma.event.count(),
       prisma.event.count({ where: { isPublished: true } }),
+      prisma.event.count({ where: { approvalStatus: 'PENDING' } }),
       prisma.contactMessage.count({ where: { isRead: false } }),
       prisma.user.findMany({
         orderBy: { createdAt: 'desc' },
@@ -51,7 +52,7 @@ router.get('/admin/stats', async (req, res) => {
       ideas: { total: ideasTotal },
       projects: { active: projectsActive, completed: projectsCompleted },
       postsTotal,
-      events: { total: eventsTotal, published: eventsPublished },
+      events: { total: eventsTotal, published: eventsPublished, pending: eventsPending },
       messagesUnread,
       recentUsers,
     });

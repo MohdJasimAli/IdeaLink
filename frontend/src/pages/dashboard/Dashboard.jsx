@@ -35,6 +35,7 @@ export default function Dashboard() {
   const recentProjects = data?.recentProjects ?? [];
   const suggestedCollaborators = data?.suggestedCollaborators ?? [];
   const recentNotifications = data?.recentNotifications ?? [];
+  const announcements = data?.announcements ?? [];
 
   async function respondInvite(id, action) {
     setActionBusy(id);
@@ -95,6 +96,34 @@ export default function Dashboard() {
 
       {error && <Alert variant="warning" className="mt-6">{error}</Alert>}
       {banner && <Alert variant="info" className="mt-6">{banner}</Alert>}
+
+      {/* Admin Announcements */}
+      {announcements.length > 0 && (
+        <section className="mt-6" aria-label="Platform announcements">
+          <div className="grid gap-3 md:grid-cols-2">
+            {announcements.map((ann) => (
+              <Card
+                key={ann.id}
+                padded={false}
+                className={`p-4 ${ann.isPinned ? 'bg-blue-50/70 ring-blue-200' : 'bg-white'}`}
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Badge variant={ann.isPinned ? 'info' : 'default'}>
+                      {ann.isPinned ? 'Pinned Announcement' : 'Announcement'}
+                    </Badge>
+                    <h2 className="text-sm font-bold text-slate-900">{ann.title}</h2>
+                  </div>
+                  <span className="text-xs text-slate-400">
+                    {new Date(ann.publishedAt || ann.createdAt).toLocaleDateString()}
+                  </span>
+                </div>
+                <p className="mt-2 whitespace-pre-line text-sm text-slate-600">{ann.body}</p>
+              </Card>
+            ))}
+          </div>
+        </section>
+      )}
 
       {/* Profile completion nudge if user hasn't added skills */}
       {user && (!Array.isArray(user.skills) || user.skills.length === 0) && (

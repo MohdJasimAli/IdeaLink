@@ -3,8 +3,9 @@ import prisma from '../../config/db.js';
 import { ok, fail } from '../../utils/ApiResponse.js';
 import { validate } from '../../middleware/validate.js';
 import { requireAuth, requireRole } from '../../middleware/auth.js';
-import { eventSchema, eventUpdateSchema, publishSchema } from '../../validators/admin.validators.js';
+import { eventReviewSchema, eventSchema, eventUpdateSchema, publishSchema } from '../../validators/admin.validators.js';
 import { uniqueSlug } from '../../utils/slug.js';
+import { notify } from '../../utils/notifications.js';
 import { env } from '../../config/env.js';
 
 const router = Router();
@@ -16,12 +17,15 @@ function dbFail(res, err) {
   return fail(res, DB_DOWN, 503);
 }
 
-// GET /api/v1/admin/events — all events incl. unpublished.
+// GET /api/v1/admin/events — all events incl. unpublished & pending host requests.
 router.get('/admin/events', requireAuth, ADMIN, async (req, res) => {
   try {
     const items = await prisma.event.findMany({
-      orderBy: { startsAt: 'desc' },
-      include: { _count: { select: { registrations: true } } },
+      orderBy: [{ createdAt: 'desc' }],
+      include: {
+        organizer: { select: { id: true, name: true, username: true, email: true } },
+        _count: { select: { registrations: true } },
+      },
     });
     return ok(res, items);
   } catch (err) {
@@ -39,6 +43,8 @@ router.post('/admin/events', requireAuth, ADMIN, validate(eventSchema), async (r
         ...rest,
         ...(endsAt ? { endsAt } : {}),
         imageUrl: imageUrl || null,
+        approvalStatus: 'APPROVED',
+        organizerId: req.user.id,
         slug: await uniqueSlug(prisma, 'event', slug || rest.title),
       },
     });
@@ -110,9 +116,50 @@ router.post('/admin/events/:id/publish', requireAuth, ADMIN, validate(publishSch
     if (!existing) return fail(res, 'Event not found', 404);
     const event = await prisma.event.update({
       where: { id: existing.id },
-      data: { isPublished: req.body.isPublished },
+      data: {
+        isPublished: req.body.isPublished,
+        ...(req.body.isPublished ? { approvalStatus: 'APPROVED', reviewNote: null } : {}),
+      },
     });
     return ok(res, event, req.body.isPublished ? 'Event published' : 'Event unpublished');
+  } catch (err) {
+    return dbFail(res, err);
+  }
+});
+
+// POST /api/v1/admin/events/:id/review — approve (and publish) or reject a user-submitted event.
+router.post('/admin/events/:id/review', requireAuth, ADMIN, validate(eventReviewSchema), async (req, res) => {
+  try {
+    const existing = await prisma.event.findUnique({
+      where: { id: req.params.id },
+      select: { id: true, title: true, slug: true, organizerId: true },
+    });
+    if (!existing) return fail(res, 'Event not found', 404);
+
+    const approve = req.body.action === 'APPROVE';
+    const event = await prisma.event.update({
+      where: { id: existing.id },
+      data: {
+        approvalStatus: approve ? 'APPROVED' : 'REJECTED',
+        isPublished: approve,
+        reviewNote: approve ? null : req.body.note?.trim() || null,
+      },
+    });
+
+    if (existing.organizerId) {
+      await notify({
+        userId: existing.organizerId,
+        actorId: req.user.id,
+        type: approve ? 'EVENT_APPROVED' : 'EVENT_REJECTED',
+        title: approve ? 'Your event is live!' : 'Event submission not approved',
+        message: approve
+          ? `Admin approved "${existing.title}". It is now published on the Events page.`
+          : `Your event "${existing.title}" was not approved.${req.body.note ? ` Note: ${req.body.note}` : ''}`,
+        link: approve ? `/events/${existing.slug}` : '/events',
+      });
+    }
+
+    return ok(res, event, approve ? 'Event approved and published' : 'Event request rejected');
   } catch (err) {
     return dbFail(res, err);
   }

@@ -22,6 +22,7 @@ const AUTH_LINKS = [
   { to: '/projects', label: 'Projects' },
   { to: '/community', label: 'Community' },
   { to: '/collaborators', label: 'Collaborators' },
+  { to: '/events', label: 'Events' },
   { to: '/workspace', label: 'My Workspace' },
 ];
 
@@ -39,7 +40,7 @@ export default function Navbar() {
 
   const linkClass = ({ isActive }) =>
     cn(
-      'inline-flex min-h-9 items-center rounded-lg px-3 py-1.5 text-sm font-medium transition-colors whitespace-nowrap',
+      'inline-flex min-h-9 items-center rounded-lg px-2.5 xl:px-3 py-1.5 text-sm font-medium transition-colors whitespace-nowrap',
       isActive ? 'bg-blue-50 text-blue-700 font-semibold' : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
     );
 
@@ -54,14 +55,26 @@ export default function Navbar() {
       return;
     }
     let cancelled = false;
-    client
-      .get('/notifications', { params: { limit: 1 } })
-      .then((res) => {
-        if (!cancelled) setUnreadCount(res.data.data?.unreadCount ?? 0);
-      })
-      .catch(() => {});
+    const loadUnread = () => {
+      client
+        .get('/notifications', { params: { limit: 1 } })
+        .then((res) => {
+          if (!cancelled) setUnreadCount(res.data.data?.unreadCount ?? 0);
+        })
+        .catch(() => {});
+    };
+    loadUnread();
+    const onNotificationsUpdated = (e) => {
+      if (typeof e?.detail?.unreadCount === 'number') {
+        setUnreadCount(e.detail.unreadCount);
+      } else {
+        loadUnread();
+      }
+    };
+    window.addEventListener('notifications:updated', onNotificationsUpdated);
     return () => {
       cancelled = true;
+      window.removeEventListener('notifications:updated', onNotificationsUpdated);
     };
   }, [user, pathname]);
 

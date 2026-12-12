@@ -69,9 +69,27 @@ export default function Overview() {
         <StatCard label="Published ideas" value={ideas.total ?? 0} hint="Open to everyone" />
         <StatCard label="Active projects" value={projects.active ?? 0} hint={`${projects.completed ?? 0} completed`} />
         <StatCard label="Community posts" value={s.postsTotal ?? 0} />
-        <StatCard label="Events" value={events.total ?? 0} hint={`${events.published ?? 0} published`} />
+        <StatCard
+          label="Events"
+          value={events.total ?? 0}
+          tone={(events.pending ?? 0) > 0 ? 'amber' : 'default'}
+          hint={`${events.published ?? 0} published · ${events.pending ?? 0} pending approval`}
+        />
         <StatCard label="Unread messages" value={s.messagesUnread ?? 0} hint="From the contact form" />
       </div>
+
+      {(events.pending ?? 0) > 0 && (
+        <Alert variant="info" className="mt-6">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span>
+              {events.pending} user-submitted event{events.pending === 1 ? ' is' : 's are'} waiting for your approval.
+            </span>
+            <Link to="/admin/events" className="font-semibold text-blue-600 hover:underline">
+              Review event requests →
+            </Link>
+          </div>
+        </Alert>
+      )}
 
       {actionMsg && <Alert variant="info" className="mt-6">{actionMsg}</Alert>}
 

@@ -37,12 +37,14 @@ export default function Home() {
   const { data: ideasData } = useFetch('/ideas', { sort: 'trending', limit: 3 });
   const { data: projectsData } = useFetch('/projects', { limit: 3 });
   const { data: eventsData } = useFetch('/events', { limit: 3 });
+  const { data: announcementsData } = useFetch('/announcements', { limit: 4 });
 
   const ideas = ideasData?.items ?? [];
   const projects = (projectsData?.items ?? []).slice(0, 3);
   const upcoming = (Array.isArray(eventsData) ? eventsData : [])
     .filter((e) => new Date(e.startsAt) >= new Date())
     .slice(0, 3);
+  const announcements = Array.isArray(announcementsData) ? announcementsData : [];
 
   return (
     <div>
@@ -86,6 +88,41 @@ export default function Home() {
           </div>
         </div>
       </section>
+
+      {/* Announcements */}
+      {announcements.length > 0 && (
+        <section className="border-b border-slate-200/70 bg-blue-50/40 py-10" aria-labelledby="home-announcements">
+          <div className="container-page">
+            <div className="flex items-center justify-between gap-4">
+              <div>
+                <p className="text-xs font-bold uppercase tracking-[0.18em] text-blue-600">Notice Board</p>
+                <h2 id="home-announcements" className="mt-1 text-xl font-extrabold text-slate-900">
+                  Latest announcements
+                </h2>
+              </div>
+            </div>
+            <div className="mt-5 grid gap-4 md:grid-cols-2">
+              {announcements.map((a) => (
+                <Card key={a.id} className={a.isPinned ? 'ring-blue-300 bg-white' : 'bg-white'}>
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
+                      {a.isPinned && <Badge variant="info">Pinned</Badge>}
+                      <h3 className="text-base font-bold text-slate-900">{a.title}</h3>
+                    </div>
+                    <time
+                      dateTime={a.publishedAt || a.createdAt}
+                      className="text-xs text-slate-400"
+                    >
+                      {new Date(a.publishedAt || a.createdAt).toLocaleDateString()}
+                    </time>
+                  </div>
+                  <p className="mt-2 whitespace-pre-line text-sm leading-relaxed text-slate-600">{a.body}</p>
+                </Card>
+              ))}
+            </div>
+          </div>
+        </section>
+      )}
 
       {/* Core pillars */}
       <section className="container-page py-14 sm:py-16">

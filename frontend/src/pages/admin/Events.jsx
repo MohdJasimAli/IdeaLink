@@ -1,8 +1,7 @@
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
 import { AdminPage, Table, Th } from '../../components/admin/ui.jsx';
 import Badge from '../../components/ui/Badge.jsx';
-import Button, { buttonStyles } from '../../components/ui/Button.jsx';
+import Button from '../../components/ui/Button.jsx';
 import Input from '../../components/ui/Input.jsx';
 import Textarea from '../../components/ui/Textarea.jsx';
 import Alert from '../../components/ui/Alert.jsx';
@@ -11,6 +10,7 @@ import Modal from '../../components/ui/Modal.jsx';
 import Field from '../../components/ui/Field.jsx';
 import useFetch from '../../hooks/useFetch.js';
 import client from '../../api/client.js';
+import { normalizeUrl } from '../../utils/url.js';
 
 const EMPTY = { title: '', slug: '', description: '', venue: '', startsAt: '', endsAt: '', maxSeats: '', imageUrl: '', isPublished: false };
 
@@ -26,6 +26,9 @@ export default function AdminEvents() {
   const [editing, setEditing] = useState(null);
   const [registrations, setRegistrations] = useState(null);
   const [regList, setRegList] = useState([]);
+  const [rejectTarget, setRejectTarget] = useState(null);
+  const [rejectNote, setRejectNote] = useState('');
+  const [filter, setFilter] = useState('ALL');
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
@@ -81,7 +84,7 @@ export default function AdminEvents() {
         ...(form.venue.trim() ? { venue: form.venue.trim() } : {}),
         ...(form.endsAt ? { endsAt: new Date(form.endsAt).toISOString() } : {}),
         ...(form.maxSeats ? { maxSeats: Number(form.maxSeats) } : {}),
-        ...(form.imageUrl.trim() ? { imageUrl: form.imageUrl.trim() } : {}),
+        ...(form.imageUrl.trim() ? { imageUrl: normalizeUrl(form.imageUrl) } : {}),
       };
       const res = editing
         ? await client.patch(`/admin/events/${editing.id}`, payload)
@@ -90,6 +93,26 @@ export default function AdminEvents() {
       setEditing(null);
       setForm(EMPTY);
       setShowForm(false);
+      refetch();
+    } catch (err) {
+      setError(err.userMessage);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function reviewEvent(event, action, note = '') {
+    setBusy(true);
+    setError('');
+    setMessage('');
+    try {
+      const res = await client.post(`/admin/events/${event.id}/review`, {
+        action,
+        ...(note.trim() ? { note: note.trim() } : {}),
+      });
+      setMessage(res.data.message);
+      setRejectTarget(null);
+      setRejectNote('');
       refetch();
     } catch (err) {
       setError(err.userMessage);
@@ -133,62 +156,150 @@ export default function AdminEvents() {
     }
   }
 
-  const items = events ?? [];
+  const allItems = events ?? [];
+  const pendingCount = allItems.filter((e) => e.approvalStatus === 'PENDING').length;
+  const items = filter === 'PENDING'
+    ? allItems.filter((e) => e.approvalStatus === 'PENDING')
+    : filter === 'PUBLISHED'
+      ? allItems.filter((e) => e.isPublished)
+      : allItems;
 
   return (
     <AdminPage
       title="Events"
-      description="Create workshops, publish them to the site, and manage registrations."
+      description="Review user-submitted host requests, create workshops, publish them, and manage registrations."
       actions={<Button size="sm" onClick={openCreate}>+ New event</Button>}
     >
       {message && <Alert variant="success" className="mb-4">{message}</Alert>}
       {error && <Alert variant="error" className="mb-4">{error}</Alert>}
       {fetchError && <Alert variant="warning" className="mb-4">{fetchError}</Alert>}
 
+      {pendingCount > 0 && (
+        <Alert variant="info" className="mb-4">
+          {pendingCount} user-submitted event{pendingCount === 1 ? ' is' : 's are'} waiting for approval.
+        </Alert>
+      )}
+
+      <div className="mb-4 flex flex-wrap gap-2">
+        {[
+          { key: 'ALL', label: `All (${allItems.length})` },
+          { key: 'PENDING', label: `Pending Approval (${pendingCount})` },
+          { key: 'PUBLISHED', label: `Published (${allItems.filter((e) => e.isPublished).length})` },
+        ].map((tab) => (
+          <Button
+            key={tab.key}
+            size="sm"
+            variant={filter === tab.key ? 'primary' : 'secondary'}
+            onClick={() => setFilter(tab.key)}
+          >
+            {tab.label}
+          </Button>
+        ))}
+      </div>
+
       {loading ? (
         <LoadingState label="Loading events…" />
       ) : (
         <Table
           columns={['Event', 'When', 'Status', 'Registrations', 'Actions']}
-          empty={items.length === 0 ? 'No events yet — create your first one.' : null}
+          empty={items.length === 0 ? 'No events matching this filter.' : null}
         >
-          {items.map((event) => (
-            <tr key={event.id} className="hover:bg-slate-50">
-              <Th>
-                <p className="font-semibold text-slate-800">{event.title}</p>
-                <p className="text-xs text-slate-500">/{event.slug}{event.venue ? ` · ${event.venue}` : ''}</p>
-              </Th>
-              <Th className="text-xs">
-                <p>{new Date(event.startsAt).toLocaleString('en', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</p>
-                {event.endsAt && (
-                  <p className="text-slate-500">– {new Date(event.endsAt).toLocaleTimeString('en', { hour: '2-digit', minute: '2-digit' })}</p>
-                )}
-              </Th>
-              <Th>
-                {event.isPublished ? <Badge variant="success" dot>Published</Badge> : <Badge variant="warning">Draft</Badge>}
-              </Th>
-              <Th>
-                <button
-                  type="button"
-                  className="text-sm font-semibold text-indigo-600 hover:underline"
-                  onClick={() => viewRegistrations(event)}
-                >
-                  {event._count?.registrations ?? 0} registered
-                </button>
-              </Th>
-              <Th>
-                <div className="flex flex-wrap gap-1.5">
-                  <Button size="sm" variant="secondary" onClick={() => openEdit(event)}>Edit</Button>
-                  <Button size="sm" variant="ghost" onClick={() => publish(event, !event.isPublished)}>
-                    {event.isPublished ? 'Unpublish' : 'Publish'}
-                  </Button>
-                  <Button size="sm" variant="ghost" className="text-rose-600" onClick={() => remove(event)}>Delete</Button>
-                </div>
-              </Th>
-            </tr>
-          ))}
+          {items.map((event) => {
+            const isPending = event.approvalStatus === 'PENDING';
+            const isRejected = event.approvalStatus === 'REJECTED';
+            return (
+              <tr key={event.id} className="hover:bg-slate-50">
+                <Th>
+                  <p className="font-semibold text-slate-800">{event.title}</p>
+                  <p className="text-xs text-slate-500">
+                    /{event.slug}{event.venue ? ` · ${event.venue}` : ''}
+                    {event.organizer ? ` · Host: ${event.organizer.name}` : ''}
+                  </p>
+                  {event.reviewNote && (
+                    <p className="mt-1 text-xs text-rose-600">Note: {event.reviewNote}</p>
+                  )}
+                </Th>
+                <Th className="text-xs">
+                  <p>{new Date(event.startsAt).toLocaleString('en', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</p>
+                  {event.endsAt && (
+                    <p className="text-slate-500">– {new Date(event.endsAt).toLocaleTimeString('en', { hour: '2-digit', minute: '2-digit' })}</p>
+                  )}
+                </Th>
+                <Th>
+                  <div className="flex flex-wrap gap-1.5">
+                    {isPending && <Badge variant="warning" dot>Pending approval</Badge>}
+                    {isRejected && <Badge variant="danger">Rejected</Badge>}
+                    {event.isPublished ? <Badge variant="success" dot>Published</Badge> : !isPending && !isRejected && <Badge variant="default">Draft</Badge>}
+                  </div>
+                </Th>
+                <Th>
+                  <button
+                    type="button"
+                    className="text-sm font-semibold text-indigo-600 hover:underline"
+                    onClick={() => viewRegistrations(event)}
+                  >
+                    {event._count?.registrations ?? 0} registered
+                  </button>
+                </Th>
+                <Th>
+                  <div className="flex flex-wrap gap-1.5">
+                    {isPending ? (
+                      <>
+                        <Button size="sm" isLoading={busy} onClick={() => reviewEvent(event, 'APPROVE')}>
+                          Approve &amp; Publish
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="danger"
+                          onClick={() => { setRejectTarget(event); setRejectNote(''); }}
+                        >
+                          Reject
+                        </Button>
+                      </>
+                    ) : (
+                      <Button size="sm" variant="ghost" onClick={() => publish(event, !event.isPublished)}>
+                        {event.isPublished ? 'Unpublish' : 'Publish'}
+                      </Button>
+                    )}
+                    <Button size="sm" variant="secondary" onClick={() => openEdit(event)}>Edit</Button>
+                    <Button size="sm" variant="ghost" className="text-rose-600" onClick={() => remove(event)}>Delete</Button>
+                  </div>
+                </Th>
+              </tr>
+            );
+          })}
         </Table>
       )}
+
+      {/* Reject reason modal */}
+      <Modal
+        open={Boolean(rejectTarget)}
+        onClose={() => setRejectTarget(null)}
+        title={rejectTarget ? `Reject: ${rejectTarget.title}` : 'Reject event'}
+        footer={
+          <>
+            <Button variant="secondary" size="sm" onClick={() => setRejectTarget(null)}>Cancel</Button>
+            <Button
+              variant="danger"
+              size="sm"
+              isLoading={busy}
+              onClick={() => reviewEvent(rejectTarget, 'REJECT', rejectNote)}
+            >
+              Confirm rejection
+            </Button>
+          </>
+        }
+      >
+        <Field label="Reason (optional)" htmlFor="ev-reject-note">
+          <Textarea
+            id="ev-reject-note"
+            rows={3}
+            value={rejectNote}
+            onChange={(e) => setRejectNote(e.target.value)}
+            placeholder="Let the organizer know why or what to update…"
+          />
+        </Field>
+      </Modal>
 
       {/* Create / edit modal */}
       <Modal
@@ -223,7 +334,7 @@ export default function AdminEvents() {
             <Input id="ev-seats" type="number" min="1" value={form.maxSeats} onChange={set('maxSeats')} placeholder="50" />
           </Field>
           <Field label="Image URL (optional)" htmlFor="ev-img">
-            <Input id="ev-img" type="url" inputMode="url" autoComplete="url" value={form.imageUrl} onChange={set('imageUrl')} placeholder="https://…" />
+            <Input id="ev-img" type="text" inputMode="url" autoComplete="url" value={form.imageUrl} onChange={set('imageUrl')} placeholder="https://…" />
           </Field>
           <Field label="Description" htmlFor="ev-desc" required className="sm:col-span-2">
             <Textarea id="ev-desc" rows={5} value={form.description} onChange={set('description')} placeholder="What will participants learn…" />
