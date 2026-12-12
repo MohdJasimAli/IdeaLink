@@ -3,7 +3,7 @@ import prisma from '../../config/db.js';
 import { ok, fail } from '../../utils/ApiResponse.js';
 import { validate } from '../../middleware/validate.js';
 import { requireAuth, requireRole, optionalAuth } from '../../middleware/auth.js';
-import { ideaLimiter, strictLimiter } from '../../middleware/rateLimiter.js';
+import { ideaLimiter } from '../../middleware/rateLimiter.js';
 import { createIdeaSchema, updateIdeaSchema, reviewIdeaSchema, interestSchema } from '../../validators/idea.validators.js';
 import { inviteCollaboratorSchema } from '../../validators/project.validators.js';
 import { notify } from '../../utils/notifications.js';
@@ -291,6 +291,9 @@ router.delete('/ideas/:id', requireAuth, async (req, res) => {
     if (idea.submitterId !== req.user.id && req.user.role !== 'ADMIN') {
       return fail(res, 'Only the idea creator or an admin can delete this idea', 403);
     }
+    await prisma.comment.deleteMany({ where: { ideaId: idea.id, parentId: { not: null } } });
+    await prisma.comment.deleteMany({ where: { ideaId: idea.id } });
+    await prisma.reaction.deleteMany({ where: { targetType: 'IDEA', targetId: idea.id } });
     await prisma.idea.delete({ where: { id: idea.id } });
     return ok(res, null, 'Idea deleted');
   } catch (err) {
@@ -299,7 +302,7 @@ router.delete('/ideas/:id', requireAuth, async (req, res) => {
 });
 
 // POST /api/v1/ideas/:id/interest — request to collaborate on an idea.
-router.post('/ideas/:id/interest', requireAuth, strictLimiter, validate(interestSchema), async (req, res) => {
+router.post('/ideas/:id/interest', requireAuth, validate(interestSchema), async (req, res) => {
   try {
     const idea = await prisma.idea.findUnique({
       where: { id: req.params.id },
@@ -310,9 +313,9 @@ router.post('/ideas/:id/interest', requireAuth, strictLimiter, validate(interest
       return fail(res, 'This is your own idea — collaborators can request to join you!', 400);
     }
     const existing = await prisma.joinRequest.findFirst({
-      where: { ideaId: idea.id, applicantId: req.user.id },
+      where: { ideaId: idea.id, applicantId: req.user.id, status: 'PENDING' },
     });
-    if (existing) return fail(res, 'You have already sent a request or invitation exists for this idea', 409);
+    if (existing) return fail(res, 'You already have a pending request or invitation for this idea', 409);
 
     const reqRow = await prisma.joinRequest.create({
       data: {
@@ -341,7 +344,7 @@ router.post('/ideas/:id/interest', requireAuth, strictLimiter, validate(interest
 });
 
 // POST /api/v1/ideas/:id/invite — idea owner or admin invites a collaborator.
-router.post('/ideas/:id/invite', requireAuth, strictLimiter, validate(inviteCollaboratorSchema), async (req, res) => {
+router.post('/ideas/:id/invite', requireAuth, validate(inviteCollaboratorSchema), async (req, res) => {
   try {
     const idea = await prisma.idea.findUnique({
       where: { id: req.params.id },
@@ -353,15 +356,17 @@ router.post('/ideas/:id/invite', requireAuth, strictLimiter, validate(inviteColl
     }
 
     const invitee = req.body.userId
-      ? await prisma.user.findUnique({ where: { id: req.body.userId }, select: { id: true, name: true } })
-      : await prisma.user.findUnique({ where: { email: req.body.email.toLowerCase() }, select: { id: true, name: true } });
-    if (!invitee) return fail(res, 'User not found', 404);
+      ? await prisma.user.findUnique({ where: { id: req.body.userId }, select: { id: true, name: true, isActive: true } })
+      : req.body.email
+        ? await prisma.user.findUnique({ where: { email: req.body.email.toLowerCase() }, select: { id: true, name: true, isActive: true } })
+        : await prisma.user.findFirst({ where: { username: req.body.username.replace(/^@/, '').toLowerCase() }, select: { id: true, name: true, isActive: true } });
+    if (!invitee || !invitee.isActive) return fail(res, 'User not found with that email or @username', 404);
     if (invitee.id === idea.submitterId) return fail(res, 'You cannot invite the idea owner', 400);
 
     const existing = await prisma.joinRequest.findFirst({
-      where: { ideaId: idea.id, applicantId: invitee.id },
+      where: { ideaId: idea.id, applicantId: invitee.id, status: 'PENDING' },
     });
-    if (existing) return fail(res, `${invitee.name} already has an active request or invitation for this idea`, 409);
+    if (existing) return fail(res, `${invitee.name} already has a pending request or invitation for this idea`, 409);
 
     const invite = await prisma.joinRequest.create({
       data: {

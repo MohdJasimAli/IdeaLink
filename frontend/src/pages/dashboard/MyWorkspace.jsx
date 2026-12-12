@@ -81,6 +81,22 @@ export default function MyWorkspace() {
     }
   }
 
+  async function deleteProject(projectId, name) {
+    if (!window.confirm(`Delete project "${name}"? This cannot be undone.`)) return;
+    setBusyId(projectId);
+    setErr('');
+    setMsg('');
+    try {
+      await client.delete(`/projects/${projectId}`);
+      setMsg(`Deleted "${name}".`);
+      refetchAll();
+    } catch (e) {
+      setErr(e.userMessage);
+    } finally {
+      setBusyId('');
+    }
+  }
+
   const pendingBadgeCount =
     invitations.filter((i) => i.status === 'PENDING').length +
     incomingList.filter((r) => r.status === 'PENDING').length;
@@ -145,7 +161,9 @@ export default function MyWorkspace() {
             ) : (
               <div className="grid gap-5 md:grid-cols-2">
                 {myProjList.map((p) => {
-                  const isLead = p.leadId === user?.id;
+                  const isLead =
+                    p.leadId === user?.id ||
+                    (p.members ?? []).some((m) => m.userId === user?.id && m.role === 'LEAD');
                   return (
                     <Card key={p.id} className="flex flex-col justify-between">
                       <div>
@@ -182,11 +200,22 @@ export default function MyWorkspace() {
 
                       <div className="mt-5 flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-3">
                         <span className="text-xs text-slate-500">{p._count?.updates ?? 0} updates</span>
-                        <div className="flex gap-2">
+                        <div className="flex flex-wrap gap-2">
                           {isLead && (
-                            <Button size="sm" variant="outline" onClick={() => setInviteProjectId(p.id)}>
-                              Invite
-                            </Button>
+                            <>
+                              <Button size="sm" variant="outline" onClick={() => setInviteProjectId(p.id)}>
+                                Invite
+                              </Button>
+                              <Button
+                                size="sm"
+                                variant="ghost"
+                                className="text-rose-600"
+                                isLoading={busyId === p.id}
+                                onClick={() => deleteProject(p.id, p.name)}
+                              >
+                                Delete
+                              </Button>
+                            </>
                           )}
                           <Link to={`/projects/${p.id}`} className={buttonStyles({ variant: 'secondary', size: 'sm' })}>
                             Open Workspace →

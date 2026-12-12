@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext.jsx';
 import Card from '../../components/ui/Card.jsx';
 import Badge from '../../components/ui/Badge.jsx';
@@ -16,6 +16,7 @@ import Textarea from '../../components/ui/Textarea.jsx';
 import useFetch from '../../hooks/useFetch.js';
 import client from '../../api/client.js';
 import { PROJECT_STATUSES, IDEA_CATEGORIES, labelFor } from '../../utils/constants.js';
+import { normalizeUrl, safeHref } from '../../utils/url.js';
 import InterestButton from '../../components/InterestButton.jsx';
 import ReactionBar from '../../components/ReactionBar.jsx';
 import CommentsSection from '../../components/CommentsSection.jsx';
@@ -34,6 +35,7 @@ function Section({ title, children }) {
 
 export default function ProjectDetail() {
   const { id } = useParams();
+  const navigate = useNavigate();
   const { user } = useAuth();
   const { data: p, loading, error, refetch } = useFetch(`/projects/${id}`);
   usePageSeo({ title: p?.name, description: p?.description });
@@ -60,8 +62,10 @@ export default function ProjectDetail() {
     );
   }
 
-  const canManage = p.viewerIsLead || user?.role === 'ADMIN';
-  const canPostUpdate = canManage || p.viewerIsMember;
+  // Only the project lead can update progress, edit project, manage team, or invite collaborators.
+  const isLead = p.viewerIsLead;
+  const isAdmin = user?.role === 'ADMIN';
+  const canPostUpdate = isLead || p.viewerIsMember;
   const pendingRequests = (p.joinRequests ?? []).filter((r) => r.status === 'PENDING' && r.type !== 'INVITE');
 
   function openEditModal() {
@@ -93,9 +97,9 @@ export default function ProjectDetail() {
         description: editForm.description.trim(),
         status: editForm.status,
         progress: Number(editForm.progress) || 0,
-        githubUrl: editForm.githubUrl.trim(),
-        demoUrl: editForm.demoUrl.trim(),
-        coverImage: editForm.coverImage.trim(),
+        githubUrl: normalizeUrl(editForm.githubUrl),
+        demoUrl: normalizeUrl(editForm.demoUrl),
+        coverImage: normalizeUrl(editForm.coverImage),
         hackathonTag: editForm.hackathonTag.trim(),
         technologies: arr(editForm.technologiesText),
         requiredSkills: arr(editForm.requiredSkillsText),
@@ -170,6 +174,19 @@ export default function ProjectDetail() {
     }
   }
 
+  async function deleteProject() {
+    if (!window.confirm(`Delete project "${p.name}"? This will permanently remove the project and its updates.`)) return;
+    setBusy(true);
+    setActionErr('');
+    try {
+      await client.delete(`/projects/${p.id}`);
+      navigate('/workspace', { replace: true });
+    } catch (err) {
+      setActionErr(err.userMessage);
+      setBusy(false);
+    }
+  }
+
   return (
     <>
       <ProjectSchema project={p} />
@@ -231,10 +248,10 @@ export default function ProjectDetail() {
                 + Post Update
               </Button>
             )}
-            {canManage && (
+            {isLead && (
               <>
                 <Button size="sm" variant="secondary" onClick={openEditModal}>
-                  Edit Project
+                  Edit Project &amp; Progress
                 </Button>
                 <Button size="sm" variant="outline" onClick={() => setManageOpen(true)}>
                   Manage Team
@@ -243,6 +260,11 @@ export default function ProjectDetail() {
                   Invite Collaborator
                 </Button>
               </>
+            )}
+            {(isLead || isAdmin) && (
+              <Button size="sm" variant="danger" isLoading={busy} onClick={deleteProject}>
+                Delete Project
+              </Button>
             )}
           </div>
         </div>
@@ -260,8 +282,8 @@ export default function ProjectDetail() {
               <Card><Section title="Solution & Approach">{p.solution}</Section></Card>
             )}
 
-            {/* Pending join requests (visible to lead/admin) */}
-            {canManage && pendingRequests.length > 0 && (
+            {/* Pending join requests (visible to project lead) */}
+            {isLead && pendingRequests.length > 0 && (
               <Card>
                 <h2 className="text-base font-bold text-slate-900">
                   Pending Join Requests ({pendingRequests.length})
@@ -357,12 +379,12 @@ export default function ProjectDetail() {
               {(p.githubUrl || p.demoUrl) && (
                 <div className="mt-5 flex flex-col gap-2 border-t border-slate-100 pt-4">
                   {p.githubUrl && (
-                    <a href={p.githubUrl} target="_blank" rel="noopener noreferrer" className={buttonStyles({ variant: 'secondary', size: 'sm' })}>
+                    <a href={safeHref(p.githubUrl)} target="_blank" rel="noopener noreferrer" className={buttonStyles({ variant: 'secondary', size: 'sm' })}>
                       GitHub Repository ↗
                     </a>
                   )}
                   {p.demoUrl && (
-                    <a href={p.demoUrl} target="_blank" rel="noopener noreferrer" className={buttonStyles({ variant: 'outline', size: 'sm' })}>
+                    <a href={safeHref(p.demoUrl)} target="_blank" rel="noopener noreferrer" className={buttonStyles({ variant: 'outline', size: 'sm' })}>
                       Live Demo ↗
                     </a>
                   )}
@@ -376,7 +398,7 @@ export default function ProjectDetail() {
                 <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500">
                   Team Members ({p.members?.length ?? 0})
                 </h3>
-                {canManage && (
+                {isLead && (
                   <button type="button" onClick={() => setManageOpen(true)} className="text-xs font-semibold text-blue-600 hover:underline">
                     Manage
                   </button>
@@ -554,13 +576,13 @@ export default function ProjectDetail() {
               <Input id="ep-skills" value={editForm.requiredSkillsText} onChange={(e) => setEditForm({ ...editForm, requiredSkillsText: e.target.value })} />
             </Field>
             <Field label="GitHub URL" htmlFor="ep-gh">
-              <Input id="ep-gh" value={editForm.githubUrl} onChange={(e) => setEditForm({ ...editForm, githubUrl: e.target.value })} />
+              <Input id="ep-gh" type="text" inputMode="url" value={editForm.githubUrl} onChange={(e) => setEditForm({ ...editForm, githubUrl: e.target.value })} placeholder="https://github.com/..." />
             </Field>
             <Field label="Live Demo URL" htmlFor="ep-demo">
-              <Input id="ep-demo" value={editForm.demoUrl} onChange={(e) => setEditForm({ ...editForm, demoUrl: e.target.value })} />
+              <Input id="ep-demo" type="text" inputMode="url" value={editForm.demoUrl} onChange={(e) => setEditForm({ ...editForm, demoUrl: e.target.value })} placeholder="https://..." />
             </Field>
             <Field label="Cover Image URL" htmlFor="ep-cover">
-              <Input id="ep-cover" value={editForm.coverImage} onChange={(e) => setEditForm({ ...editForm, coverImage: e.target.value })} />
+              <Input id="ep-cover" type="text" inputMode="url" value={editForm.coverImage} onChange={(e) => setEditForm({ ...editForm, coverImage: e.target.value })} placeholder="https://..." />
             </Field>
             <Field label="Hackathon tag" htmlFor="ep-hack">
               <Input id="ep-hack" value={editForm.hackathonTag} onChange={(e) => setEditForm({ ...editForm, hackathonTag: e.target.value })} />

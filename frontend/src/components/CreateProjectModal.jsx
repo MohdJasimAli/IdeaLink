@@ -8,6 +8,7 @@ import Button from './ui/Button.jsx';
 import Alert from './ui/Alert.jsx';
 import client from '../api/client.js';
 import { IDEA_CATEGORIES } from '../utils/constants.js';
+import { normalizeUrl } from '../utils/url.js';
 
 const EMPTY = {
   name: '',
@@ -52,9 +53,9 @@ export default function CreateProjectModal({ open, onClose, onCreated }) {
         solution: form.solution.trim() || undefined,
         technologies: arr(form.techText),
         requiredSkills: arr(form.skillsText),
-        githubUrl: form.githubUrl.trim() || null,
-        demoUrl: form.demoUrl.trim() || null,
-        coverImage: form.coverImage.trim() || null,
+        githubUrl: normalizeUrl(form.githubUrl) || null,
+        demoUrl: normalizeUrl(form.demoUrl) || null,
+        coverImage: normalizeUrl(form.coverImage) || null,
         hackathonTag: form.hackathonTag.trim() || null,
         openToCollaboration: form.openToCollaboration,
       });
@@ -82,7 +83,7 @@ export default function CreateProjectModal({ open, onClose, onCreated }) {
       }
     >
       {error && <Alert variant="error" className="mb-4">{error}</Alert>}
-      <form onSubmit={submit} className="grid gap-4 sm:grid-cols-2">
+      <form onSubmit={submit} noValidate className="grid gap-4 sm:grid-cols-2">
         <Field label="Project title" htmlFor="cp-name" required className="sm:col-span-2">
           <Input id="cp-name" value={form.name} onChange={set('name')} placeholder="e.g. StudySync — Collaborative Exam Prep" />
         </Field>
@@ -124,15 +125,15 @@ export default function CreateProjectModal({ open, onClose, onCreated }) {
         </Field>
 
         <Field label="GitHub repo URL" htmlFor="cp-gh">
-          <Input id="cp-gh" type="url" value={form.githubUrl} onChange={set('githubUrl')} placeholder="https://github.com/..." />
+          <Input id="cp-gh" type="text" inputMode="url" value={form.githubUrl} onChange={set('githubUrl')} placeholder="https://github.com/..." />
         </Field>
 
         <Field label="Live demo URL" htmlFor="cp-demo">
-          <Input id="cp-demo" type="url" value={form.demoUrl} onChange={set('demoUrl')} placeholder="https://..." />
+          <Input id="cp-demo" type="text" inputMode="url" value={form.demoUrl} onChange={set('demoUrl')} placeholder="https://..." />
         </Field>
 
         <Field label="Cover image URL (optional)" htmlFor="cp-cover">
-          <Input id="cp-cover" type="url" value={form.coverImage} onChange={set('coverImage')} placeholder="https://..." />
+          <Input id="cp-cover" type="text" inputMode="url" value={form.coverImage} onChange={set('coverImage')} placeholder="https://..." />
         </Field>
 
         <Field label="Hackathon / event tag (optional)" htmlFor="cp-hack">

@@ -2,36 +2,34 @@ import { Router } from 'express';
 import prisma from '../../config/db.js';
 import { ok, fail } from '../../utils/ApiResponse.js';
 import { validate } from '../../middleware/validate.js';
-import { requireAuth, requireRole } from '../../middleware/auth.js';
-import { strictLimiter } from '../../middleware/rateLimiter.js';
+import { requireAuth } from '../../middleware/auth.js';
 import {
-  convertIdeaSchema, createStudentProjectSchema, updateProjectSchema, projectStatusSchema,
+  convertIdeaSchema, createStudentProjectSchema, updateProjectSchema,
   memberSchema, memberRoleSchema, projectUpdateSchema, inviteCollaboratorSchema,
 } from '../../validators/project.validators.js';
-import { PROJECT_STATUS_TRANSITIONS } from '../../config/constants.js';
 import { notify } from '../../utils/notifications.js';
 
 const router = Router();
 const DB_DOWN = 'Database unavailable — check DATABASE_URL and that start-mongo.cmd is running';
-const ADMIN = requireRole('ADMIN');
 
 function dbFail(res, err) {
   console.error(err);
   return fail(res, DB_DOWN, 503);
 }
 
-/** Admin, or the project's lead (or LEAD member), or any member (when allowMember). */
-async function canManage(projectId, user, allowMember = false) {
+/** Determine whether user is a lead, member, or admin on a project. */
+async function getProjectAccess(projectId, user) {
   const project = await prisma.project.findUnique({
     where: { id: projectId },
     select: { id: true, name: true, leadId: true, status: true },
   });
-  if (!project) return { project: null, allowed: false };
-  if (user.role === 'ADMIN' || project.leadId === user.id) return { project, allowed: true };
+  if (!project) return { project: null, isLead: false, isMember: false, isAdmin: false };
 
+  const isAdmin = user.role === 'ADMIN';
   const member = await prisma.projectMember.findFirst({ where: { projectId, userId: user.id } });
-  if (member && (member.role === 'LEAD' || allowMember)) return { project, allowed: true };
-  return { project, allowed: false };
+  const isLead = project.leadId === user.id || member?.role === 'LEAD';
+  const isMember = Boolean(member) || isLead;
+  return { project, isLead, isMember, isAdmin };
 }
 
 /** Keep the denormalized Project.leadId and ProjectMember.role in sync. */
@@ -48,6 +46,21 @@ async function setLead(projectId, userId, responsibility = null) {
     });
   }
   await prisma.project.update({ where: { id: projectId }, data: { leadId: userId } });
+}
+
+/** Resolve an invitee by userId, @username, or email. */
+async function resolveInvitee(body) {
+  if (body.userId) {
+    return prisma.user.findUnique({ where: { id: body.userId }, select: { id: true, name: true, isActive: true } });
+  }
+  if (body.email) {
+    return prisma.user.findUnique({ where: { email: body.email.toLowerCase() }, select: { id: true, name: true, isActive: true } });
+  }
+  if (body.username) {
+    const clean = body.username.replace(/^@/, '').toLowerCase();
+    return prisma.user.findFirst({ where: { username: clean }, select: { id: true, name: true, isActive: true } });
+  }
+  return null;
 }
 
 // POST /api/v1/projects/from-idea/:ideaId — convert an idea into a project (idea owner or admin).
@@ -124,7 +137,7 @@ router.get('/projects/mine', requireAuth, async (req, res) => {
   }
 });
 
-// POST /api/v1/projects — create a project directly (any authenticated student or admin).
+// POST /api/v1/projects — create a project directly (any authenticated user).
 router.post('/projects', requireAuth, validate(createStudentProjectSchema), async (req, res) => {
   try {
     const isAdmin = req.user.role === 'ADMIN';
@@ -169,12 +182,12 @@ router.post('/projects', requireAuth, validate(createStudentProjectSchema), asyn
   }
 });
 
-// PATCH /api/v1/projects/:id — lead/admin edit; admins only for featured & lead changes.
+// PATCH /api/v1/projects/:id — only project lead updates progress/status/details; admin can only toggle featured/leadId.
 router.patch('/projects/:id', requireAuth, validate(updateProjectSchema), async (req, res) => {
   try {
-    const { project, allowed } = await canManage(req.params.id, req.user);
+    const { project, isLead, isAdmin } = await getProjectAccess(req.params.id, req.user);
     if (!project) return fail(res, 'Project not found', 404);
-    if (!allowed) return fail(res, 'Only the project lead or an admin can edit this project', 403);
+    if (!isLead && !isAdmin) return fail(res, 'Only the project lead can edit this project', 403);
 
     const data = { ...req.body };
     if (data.githubUrl === '') data.githubUrl = null;
@@ -182,10 +195,22 @@ router.patch('/projects/:id', requireAuth, validate(updateProjectSchema), async 
     if (data.coverImage === '') data.coverImage = null;
     if (data.hackathonTag === '') data.hackathonTag = null;
 
-    if (req.user.role !== 'ADMIN') {
+    if (!isAdmin) {
       delete data.isFeatured;
       delete data.leadId;
     }
+
+    // Admins who are not the project lead cannot modify progress or status.
+    if (!isLead) {
+      if (data.progress !== undefined || data.status !== undefined) {
+        return fail(res, 'Only the project lead can update project progress or status', 403);
+      }
+      const allowedAdminKeys = ['isFeatured', 'leadId'];
+      for (const k of Object.keys(data)) {
+        if (!allowedAdminKeys.includes(k)) delete data[k];
+      }
+    }
+
     if (data.leadId === '') data.leadId = null;
     if (data.leadId) {
       const leadUser = await prisma.user.findUnique({ where: { id: data.leadId }, select: { id: true } });
@@ -198,6 +223,11 @@ router.patch('/projects/:id', requireAuth, validate(updateProjectSchema), async 
       data.progress = 100;
     }
 
+    if (Object.keys(data).length === 0) {
+      const current = await prisma.project.findUnique({ where: { id: project.id } });
+      return ok(res, current, 'Project updated');
+    }
+
     const updated = await prisma.project.update({ where: { id: project.id }, data });
     return ok(res, updated, 'Project updated');
   } catch (err) {
@@ -208,10 +238,14 @@ router.patch('/projects/:id', requireAuth, validate(updateProjectSchema), async 
 // DELETE /api/v1/projects/:id — project lead or admin can delete project.
 router.delete('/projects/:id', requireAuth, async (req, res) => {
   try {
-    const { project, allowed } = await canManage(req.params.id, req.user);
+    const { project, isLead, isAdmin } = await getProjectAccess(req.params.id, req.user);
     if (!project) return fail(res, 'Project not found', 404);
-    if (!allowed) return fail(res, 'Only the project lead or an admin can delete this project', 403);
+    if (!isLead && !isAdmin) return fail(res, 'Only the project lead or an admin can delete this project', 403);
 
+    // Clean up threaded comment replies first (MongoDB self-relation NoAction).
+    await prisma.comment.deleteMany({ where: { projectId: project.id, parentId: { not: null } } });
+    await prisma.comment.deleteMany({ where: { projectId: project.id } });
+    await prisma.reaction.deleteMany({ where: { targetType: 'PROJECT', targetId: project.id } });
     await prisma.project.delete({ where: { id: project.id } });
     return ok(res, null, 'Project deleted');
   } catch (err) {
@@ -219,42 +253,14 @@ router.delete('/projects/:id', requireAuth, async (req, res) => {
   }
 });
 
-// POST /api/v1/projects/:id/status — validated status-machine transition (admin).
-router.post('/projects/:id/status', requireAuth, ADMIN, validate(projectStatusSchema), async (req, res) => {
-  try {
-    const project = await prisma.project.findUnique({ where: { id: req.params.id }, select: { id: true, status: true } });
-    if (!project) return fail(res, 'Project not found', 404);
-
-    const next = req.body.status;
-    const allowedNext = PROJECT_STATUS_TRANSITIONS[project.status] ?? [];
-    if (next !== project.status && !allowedNext.includes(next)) {
-      return fail(
-        res,
-        `Cannot move from ${project.status} to ${next}. Allowed: ${allowedNext.join(', ') || 'none (terminal status)'}`,
-        409
-      );
-    }
-
-    const updated = await prisma.project.update({
-      where: { id: project.id },
-      data: { status: next, ...(next === 'COMPLETED' ? { progress: 100 } : {}) },
-    });
-    return ok(res, updated, `Status updated to ${next}.`);
-  } catch (err) {
-    return dbFail(res, err);
-  }
-});
-
-// POST /api/v1/projects/:id/members — add member by userId or email (project lead or admin).
+// POST /api/v1/projects/:id/members — add member by userId or email (project lead only, or admin).
 router.post('/projects/:id/members', requireAuth, validate(memberSchema), async (req, res) => {
   try {
-    const { project, allowed } = await canManage(req.params.id, req.user);
+    const { project, isLead, isAdmin } = await getProjectAccess(req.params.id, req.user);
     if (!project) return fail(res, 'Project not found', 404);
-    if (!allowed) return fail(res, 'Only the project lead or an admin can add team members', 403);
+    if (!isLead && !isAdmin) return fail(res, 'Only the project lead or an admin can add team members', 403);
 
-    const user = req.body.userId
-      ? await prisma.user.findUnique({ where: { id: req.body.userId }, select: { id: true, name: true } })
-      : await prisma.user.findUnique({ where: { email: req.body.email.toLowerCase() }, select: { id: true, name: true } });
+    const user = await resolveInvitee(req.body);
     if (!user) return fail(res, 'No user found with that id/email', 404);
 
     const existing = await prisma.projectMember.findFirst({ where: { projectId: project.id, userId: user.id } });
@@ -288,17 +294,16 @@ router.post('/projects/:id/members', requireAuth, validate(memberSchema), async 
   }
 });
 
-// POST /api/v1/projects/:id/invite — invite a student to collaborate (project lead or admin).
-router.post('/projects/:id/invite', requireAuth, strictLimiter, validate(inviteCollaboratorSchema), async (req, res) => {
+// POST /api/v1/projects/:id/invite — invite a collaborator by userId, @username, or email (project lead or admin).
+router.post('/projects/:id/invite', requireAuth, validate(inviteCollaboratorSchema), async (req, res) => {
   try {
-    const { project, allowed } = await canManage(req.params.id, req.user);
+    const { project, isLead, isAdmin } = await getProjectAccess(req.params.id, req.user);
     if (!project) return fail(res, 'Project not found', 404);
-    if (!allowed) return fail(res, 'Only the project lead or an admin can invite collaborators', 403);
+    if (!isLead && !isAdmin) return fail(res, 'Only the project lead can invite collaborators', 403);
 
-    const invitee = req.body.userId
-      ? await prisma.user.findUnique({ where: { id: req.body.userId }, select: { id: true, name: true } })
-      : await prisma.user.findUnique({ where: { email: req.body.email.toLowerCase() }, select: { id: true, name: true } });
-    if (!invitee) return fail(res, 'User not found', 404);
+    const invitee = await resolveInvitee(req.body);
+    if (!invitee || !invitee.isActive) return fail(res, 'User not found with that email or @username', 404);
+    if (invitee.id === req.user.id) return fail(res, 'You cannot invite yourself', 400);
 
     const alreadyMember = await prisma.projectMember.findFirst({ where: { projectId: project.id, userId: invitee.id } });
     if (alreadyMember) return fail(res, `${invitee.name} is already on this team`, 409);
@@ -339,9 +344,9 @@ router.post('/projects/:id/invite', requireAuth, strictLimiter, validate(inviteC
 router.patch('/projects/:id/members/:userId/role', requireAuth, validate(memberRoleSchema), async (req, res) => {
   try {
     const { id: projectId, userId } = req.params;
-    const { project, allowed } = await canManage(projectId, req.user);
+    const { project, isLead, isAdmin } = await getProjectAccess(projectId, req.user);
     if (!project) return fail(res, 'Project not found', 404);
-    if (!allowed) return fail(res, 'Only the project lead or an admin can update member roles', 403);
+    if (!isLead && !isAdmin) return fail(res, 'Only the project lead or an admin can update member roles', 403);
 
     const member = await prisma.projectMember.findFirst({ where: { projectId, userId } });
     if (!member) return fail(res, 'That user is not on this team', 404);
@@ -369,9 +374,9 @@ router.delete('/projects/:id/members/:userId', requireAuth, async (req, res) => 
   try {
     const { id: projectId, userId } = req.params;
     const isSelf = req.user.id === userId;
-    const { project, allowed } = await canManage(projectId, req.user);
+    const { project, isLead, isAdmin } = await getProjectAccess(projectId, req.user);
     if (!project) return fail(res, 'Project not found', 404);
-    if (!allowed && !isSelf) return fail(res, 'Only the project lead or an admin can remove members', 403);
+    if (!isLead && !isAdmin && !isSelf) return fail(res, 'Only the project lead or an admin can remove members', 403);
 
     const member = await prisma.projectMember.findFirst({ where: { projectId, userId } });
     if (!member) return fail(res, 'That user is not on this team', 404);
@@ -386,12 +391,12 @@ router.delete('/projects/:id/members/:userId', requireAuth, async (req, res) => 
   }
 });
 
-// POST /api/v1/projects/:id/updates — lead/member/admin posts progress.
+// POST /api/v1/projects/:id/updates — ONLY project lead or team members can post progress updates.
 router.post('/projects/:id/updates', requireAuth, validate(projectUpdateSchema), async (req, res) => {
   try {
-    const { project, allowed } = await canManage(req.params.id, req.user, true);
+    const { project, isLead, isMember } = await getProjectAccess(req.params.id, req.user);
     if (!project) return fail(res, 'Project not found', 404);
-    if (!allowed) return fail(res, 'Only team members or admins can post updates', 403);
+    if (!isLead && !isMember) return fail(res, 'Only the project lead or team members can post progress updates', 403);
 
     const update = await prisma.projectUpdate.create({
       data: { projectId: project.id, authorId: req.user.id, ...req.body },

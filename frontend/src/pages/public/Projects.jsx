@@ -17,6 +17,7 @@ import InterestButton from '../../components/InterestButton.jsx';
 import useFetch from '../../hooks/useFetch.js';
 import useDebouncedValue from '../../hooks/useDebouncedValue.js';
 import { IDEA_CATEGORIES, PROJECT_STATUSES, labelFor } from '../../utils/constants.js';
+import { safeHref } from '../../utils/url.js';
 import { PlusIcon } from '../../components/ui/Icons.jsx';
 
 const INITIAL = { search: '', category: '', status: '', skill: '', openOnly: false, sort: 'newest' };
@@ -210,10 +211,32 @@ export default function Projects() {
                     />
                   </div>
 
-                  <div className="mt-3 flex items-center justify-between gap-2">
-                    <Link to={`/projects/${p.id}`} className="text-xs font-semibold text-blue-600 hover:underline">
-                      View project →
-                    </Link>
+                  <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-3">
+                      <Link to={`/projects/${p.id}`} className="text-xs font-semibold text-blue-600 hover:underline">
+                        View project →
+                      </Link>
+                      {p.githubUrl && (
+                        <a
+                          href={safeHref(p.githubUrl)}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="text-xs font-medium text-slate-600 hover:text-blue-600 hover:underline"
+                        >
+                          GitHub ↗
+                        </a>
+                      )}
+                      {p.demoUrl && (
+                        <a
+                          href={safeHref(p.demoUrl)}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="text-xs font-medium text-slate-600 hover:text-blue-600 hover:underline"
+                        >
+                          Demo ↗
+                        </a>
+                      )}
+                    </div>
                     {p.viewerIsMember ? (
                       <Badge variant="success" dot>On team</Badge>
                     ) : (

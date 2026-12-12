@@ -2,10 +2,22 @@ import { z } from 'zod';
 import { IDEA_CATEGORIES, PROJECT_STATUSES } from '../config/constants.js';
 
 const inList = (list, message) => z.string().refine((v) => list.includes(v), { message });
-const urlOrEmpty = z.union([z.string().trim().url('Must be a valid URL'), z.literal('')]);
+
+const normalizeUrl = (val) => {
+  if (val === null || val === undefined) return val;
+  const s = String(val).trim();
+  if (!s) return '';
+  if (/^https?:\/\//i.test(s)) return s;
+  return `https://${s}`;
+};
+
+const urlOrEmpty = z.preprocess(
+  normalizeUrl,
+  z.union([z.string().url('Must be a valid URL'), z.literal('')])
+);
 
 export const convertIdeaSchema = z.object({
-  name: z.string().trim().min(5).max(150).optional(),
+  name: z.string().trim().min(4).max(150).optional(),
   leadId: z.string().trim().min(1).optional(),
   status: inList(PROJECT_STATUSES, 'Unknown status').optional(),
 });
@@ -21,7 +33,7 @@ export const createStudentProjectSchema = z.object({
   status: inList(PROJECT_STATUSES, 'Unknown status').default('TEAM_FORMATION'),
   progress: z.number().int().min(0).max(100).default(15),
   coverImage: urlOrEmpty.nullable().optional(),
-  images: z.array(z.string().trim().url('Must be a valid URL')).max(10).default([]),
+  images: z.array(z.preprocess(normalizeUrl, z.string().url('Must be a valid URL'))).max(10).default([]),
   githubUrl: urlOrEmpty.nullable().optional(),
   demoUrl: urlOrEmpty.nullable().optional(),
   openToCollaboration: z.boolean().default(true),
@@ -43,7 +55,7 @@ export const updateProjectSchema = z
     githubUrl: urlOrEmpty.nullable().optional(),
     demoUrl: urlOrEmpty.nullable().optional(),
     coverImage: urlOrEmpty.nullable().optional(),
-    images: z.array(z.string().trim().url()).max(10).optional(),
+    images: z.array(z.preprocess(normalizeUrl, z.string().url())).max(10).optional(),
     openToCollaboration: z.boolean().optional(),
     hackathonTag: z.string().trim().max(80).nullable().optional(),
     isFeatured: z.boolean().optional(),
@@ -78,11 +90,15 @@ export const projectInterestSchema = z.object({
 export const inviteCollaboratorSchema = z
   .object({
     userId: z.string().trim().min(1).optional(),
+    username: z.string().trim().min(2).max(40).optional(),
     email: z.string().trim().email('Invalid email').optional(),
     proposedRole: z.string().trim().max(80).optional(),
     message: z.string().trim().max(1000).optional(),
   })
-  .refine((d) => d.userId || d.email, { message: 'Provide a userId or email', path: ['userId'] });
+  .refine((d) => d.userId || d.username || d.email, {
+    message: 'Select a user or enter an email / @username',
+    path: ['email'],
+  });
 
 export const requestReviewSchema = z.object({
   action: z.enum(['APPROVE', 'REJECT']),
@@ -96,5 +112,5 @@ export const respondInviteSchema = z.object({
 export const projectUpdateSchema = z.object({
   title: z.string().trim().min(3).max(150),
   body: z.string().trim().min(10).max(5000),
-  images: z.array(z.string().trim().url()).max(6).optional(),
+  images: z.array(z.preprocess(normalizeUrl, z.string().url())).max(6).optional(),
 });

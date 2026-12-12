@@ -3,7 +3,6 @@ import prisma from '../../config/db.js';
 import { ok, fail } from '../../utils/ApiResponse.js';
 import { validate } from '../../middleware/validate.js';
 import { requireAuth } from '../../middleware/auth.js';
-import { strictLimiter } from '../../middleware/rateLimiter.js';
 import { projectInterestSchema, requestReviewSchema, respondInviteSchema } from '../../validators/project.validators.js';
 import { notify } from '../../utils/notifications.js';
 
@@ -47,21 +46,36 @@ async function ensureProjectForIdea(idea) {
   return created.id;
 }
 
+/** Return all lead user IDs (primary leadId + any ProjectMember with role LEAD). */
+async function getProjectLeadIds(projectId, primaryLeadId) {
+  const leadMembers = await prisma.projectMember.findMany({
+    where: { projectId, role: 'LEAD' },
+    select: { userId: true },
+  });
+  const ids = new Set(leadMembers.map((m) => m.userId));
+  if (primaryLeadId) ids.add(primaryLeadId);
+  return [...ids];
+}
+
 // POST /api/v1/projects/:id/interest — request to join a project.
-router.post('/projects/:id/interest', requireAuth, strictLimiter, validate(projectInterestSchema), async (req, res) => {
+router.post('/projects/:id/interest', requireAuth, validate(projectInterestSchema), async (req, res) => {
   try {
     const project = await prisma.project.findUnique({
       where: { id: req.params.id },
       select: { id: true, name: true, leadId: true, status: true },
     });
     if (!project || !PUBLIC_STATUSES.includes(project.status)) return fail(res, 'Project not found', 404);
-    if (project.leadId === req.user.id) return fail(res, 'You already lead this project!', 400);
+
+    const leadIds = await getProjectLeadIds(project.id, project.leadId);
+    if (leadIds.includes(req.user.id)) return fail(res, 'You already lead this project!', 400);
 
     const member = await prisma.projectMember.findFirst({ where: { projectId: project.id, userId: req.user.id } });
     if (member) return fail(res, 'You are already on this team', 409);
 
-    const existing = await prisma.joinRequest.findFirst({ where: { projectId: project.id, applicantId: req.user.id } });
-    if (existing) return fail(res, 'You already have a request or invitation for this project', 409);
+    const existing = await prisma.joinRequest.findFirst({
+      where: { projectId: project.id, applicantId: req.user.id, status: 'PENDING' },
+    });
+    if (existing) return fail(res, 'You already have a pending request or invitation for this project', 409);
 
     const reqRow = await prisma.joinRequest.create({
       data: {
@@ -75,16 +89,18 @@ router.post('/projects/:id/interest', requireAuth, strictLimiter, validate(proje
       },
     });
 
-    if (project.leadId) {
-      await notify({
-        userId: project.leadId,
-        actorId: req.user.id,
-        type: 'JOIN_REQUEST',
-        title: 'New project join request',
-        message: `${req.user.name} requested to join "${project.name}".`,
-        link: `/projects/${project.id}`,
-      });
-    }
+    await Promise.all(
+      leadIds.map((leadUserId) =>
+        notify({
+          userId: leadUserId,
+          actorId: req.user.id,
+          type: 'JOIN_REQUEST',
+          title: 'New project join request',
+          message: `${req.user.name} requested to join "${project.name}".`,
+          link: `/projects/${project.id}`,
+        })
+      )
+    );
 
     return ok(res, reqRow, 'Join request sent to the project lead!', 201);
   } catch (err) {
@@ -113,21 +129,29 @@ router.get('/requests/mine', requireAuth, async (req, res) => {
   }
 });
 
-// GET /api/v1/requests/incoming — pending requests for projects I lead or ideas I own.
+// GET /api/v1/requests/incoming — requests for projects I lead (primary or co-lead) or ideas I own.
 router.get('/requests/incoming', requireAuth, async (req, res) => {
   try {
     const [myProjects, myIdeas] = await Promise.all([
-      prisma.project.findMany({ where: { leadId: req.user.id }, select: { id: true } }),
+      prisma.project.findMany({
+        where: {
+          OR: [
+            { leadId: req.user.id },
+            { members: { some: { userId: req.user.id, role: 'LEAD' } } },
+          ],
+        },
+        select: { id: true, sourceIdeaId: true },
+      }),
       prisma.idea.findMany({ where: { submitterId: req.user.id }, select: { id: true } }),
     ]);
+
     const projectIds = myProjects.map((p) => p.id);
-    const ideaIds = myIdeas.map((i) => i.id);
+    const ideaIds = [...new Set([...myIdeas.map((i) => i.id), ...myProjects.map((p) => p.sourceIdeaId).filter(Boolean)])];
 
     if (!projectIds.length && !ideaIds.length) return ok(res, []);
 
-    const items = await prisma.joinRequest.findMany({
+    const raw = await prisma.joinRequest.findMany({
       where: {
-        NOT: { type: 'INVITE' },
         OR: [
           ...(projectIds.length ? [{ projectId: { in: projectIds } }] : []),
           ...(ideaIds.length ? [{ ideaId: { in: ideaIds } }] : []),
@@ -145,26 +169,35 @@ router.get('/requests/incoming', requireAuth, async (req, res) => {
         project: { select: { id: true, name: true, status: true } },
       },
     });
+
+    // Filter out invitations in JS so legacy docs without `type` are always included.
+    const items = raw.filter((r) => r.type !== 'INVITE');
     return ok(res, items);
   } catch (err) {
     return dbFail(res, err);
   }
 });
 
-// GET /api/v1/projects/:id/requests — project lead or admin.
+// GET /api/v1/projects/:id/requests — project lead(s) or admin.
 router.get('/projects/:id/requests', requireAuth, async (req, res) => {
   try {
     const project = await prisma.project.findUnique({
       where: { id: req.params.id },
-      select: { id: true, leadId: true },
+      select: { id: true, leadId: true, sourceIdeaId: true },
     });
     if (!project) return fail(res, 'Project not found', 404);
-    if (req.user.role !== 'ADMIN' && project.leadId !== req.user.id) {
+    const leadIds = await getProjectLeadIds(project.id, project.leadId);
+    if (req.user.role !== 'ADMIN' && !leadIds.includes(req.user.id)) {
       return fail(res, 'Only the project lead or an admin can view team requests', 403);
     }
 
     const items = await prisma.joinRequest.findMany({
-      where: { projectId: project.id },
+      where: {
+        OR: [
+          { projectId: project.id },
+          ...(project.sourceIdeaId ? [{ ideaId: project.sourceIdeaId }] : []),
+        ],
+      },
       orderBy: { createdAt: 'desc' },
       include: {
         applicant: {
@@ -182,20 +215,24 @@ router.get('/projects/:id/requests', requireAuth, async (req, res) => {
   }
 });
 
-// POST /api/v1/requests/:id/review — project lead, idea owner, or admin approves/rejects a request.
+// POST /api/v1/requests/:id/review — project lead (primary or co-lead), idea owner, or admin approves/rejects a request.
 router.post('/requests/:id/review', requireAuth, validate(requestReviewSchema), async (req, res) => {
   try {
     const request = await prisma.joinRequest.findUnique({
       where: { id: req.params.id },
       include: {
-        idea: { include: { project: { select: { id: true } } } },
+        idea: { include: { project: { select: { id: true, leadId: true } } } },
         project: { select: { id: true, name: true, leadId: true } },
       },
     });
     if (!request) return fail(res, 'Request not found', 404);
 
     const isAdmin = req.user.role === 'ADMIN';
-    const isProjectLead = request.project?.leadId === req.user.id;
+    const relatedProjectId = request.projectId || request.idea?.project?.id || null;
+    const relatedLeadId = request.project?.leadId || request.idea?.project?.leadId || null;
+    const leadIds = relatedProjectId ? await getProjectLeadIds(relatedProjectId, relatedLeadId) : [];
+
+    const isProjectLead = leadIds.includes(req.user.id);
     const isIdeaOwner = request.idea?.submitterId === req.user.id;
     if (!isAdmin && !isProjectLead && !isIdeaOwner) {
       return fail(res, 'Only the project lead, idea owner, or an admin can review this request', 403);
@@ -206,7 +243,7 @@ router.post('/requests/:id/review', requireAuth, validate(requestReviewSchema), 
 
     const { action, responsibility } = req.body;
     const label = request.project?.name || request.idea?.title || 'the project';
-    let targetProjectId = request.projectId || request.idea?.project?.id || null;
+    let targetProjectId = relatedProjectId;
 
     if (action === 'APPROVE') {
       if (!targetProjectId && request.idea) {

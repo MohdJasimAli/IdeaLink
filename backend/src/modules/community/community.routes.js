@@ -110,6 +110,9 @@ router.delete('/community/posts/:id', requireAuth, async (req, res) => {
     if (post.authorId !== req.user.id && req.user.role !== 'ADMIN') {
       return fail(res, 'Only the author or an admin can delete this post', 403);
     }
+    await prisma.comment.deleteMany({ where: { postId: post.id, parentId: { not: null } } });
+    await prisma.comment.deleteMany({ where: { postId: post.id } });
+    await prisma.reaction.deleteMany({ where: { targetType: 'POST', targetId: post.id } });
     await prisma.communityPost.delete({ where: { id: post.id } });
     return ok(res, null, 'Post deleted');
   } catch (err) {

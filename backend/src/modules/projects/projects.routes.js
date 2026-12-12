@@ -160,7 +160,9 @@ export async function getPublicProject(req, res) {
     });
     if (!project) return fail(res, 'Project not found', 404);
 
-    const isLead = project.leadId === req.user?.id;
+    const isLead = req.user
+      ? project.leadId === req.user.id || project.members.some((m) => m.userId === req.user.id && m.role === 'LEAD')
+      : false;
     const isAdmin = req.user?.role === 'ADMIN';
     const isMember = req.user ? project.members.some((m) => m.userId === req.user.id) : false;
 
@@ -176,7 +178,14 @@ export async function getPublicProject(req, res) {
     if (req.user) {
       const [request, reactions] = await Promise.all([
         prisma.joinRequest.findFirst({
-          where: { projectId: project.id, applicantId: req.user.id },
+          where: {
+            applicantId: req.user.id,
+            status: { in: ['PENDING', 'APPROVED'] },
+            OR: [
+              { projectId: project.id },
+              ...(project.sourceIdeaId ? [{ ideaId: project.sourceIdeaId }] : []),
+            ],
+          },
           select: { id: true, status: true, type: true, createdAt: true },
         }),
         prisma.reaction.findMany({
@@ -190,7 +199,12 @@ export async function getPublicProject(req, res) {
 
       if (isLead || isAdmin) {
         joinRequests = await prisma.joinRequest.findMany({
-          where: { projectId: project.id },
+          where: {
+            OR: [
+              { projectId: project.id },
+              ...(project.sourceIdeaId ? [{ ideaId: project.sourceIdeaId }] : []),
+            ],
+          },
           orderBy: { createdAt: 'desc' },
           include: {
             applicant: {

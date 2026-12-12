@@ -107,26 +107,33 @@ router.get('/dashboard', requireAuth, async (req, res) => {
       prisma.notification.count({ where: { userId, isRead: false } }),
     ]);
 
-    // Incoming requests for projects/ideas owned by user
-    const [ledProjectIds, ownedIdeaIds] = await Promise.all([
-      prisma.project.findMany({ where: { leadId: userId }, select: { id: true } }),
+    // Incoming requests for projects/ideas owned or led by user
+    const [ledProjects, ownedIdeaIds] = await Promise.all([
+      prisma.project.findMany({
+        where: {
+          OR: [
+            { leadId: userId },
+            { members: { some: { userId, role: 'LEAD' } } },
+          ],
+        },
+        select: { id: true, sourceIdeaId: true },
+      }),
       prisma.idea.findMany({ where: { submitterId: userId }, select: { id: true } }),
     ]);
-    const pIds = ledProjectIds.map((p) => p.id);
-    const iIds = ownedIdeaIds.map((i) => i.id);
+    const pIds = ledProjects.map((p) => p.id);
+    const iIds = [...new Set([...ownedIdeaIds.map((i) => i.id), ...ledProjects.map((p) => p.sourceIdeaId).filter(Boolean)])];
 
-    const incomingRequests = pIds.length || iIds.length
+    const incomingRequestsRaw = pIds.length || iIds.length
       ? await prisma.joinRequest.findMany({
           where: {
             status: 'PENDING',
-            NOT: { type: 'INVITE' },
             OR: [
               ...(pIds.length ? [{ projectId: { in: pIds } }] : []),
               ...(iIds.length ? [{ ideaId: { in: iIds } }] : []),
             ],
           },
           orderBy: { createdAt: 'desc' },
-          take: 6,
+          take: 12,
           include: {
             applicant: { select: { id: true, name: true, username: true, avatarUrl: true, skills: true } },
             project: { select: { id: true, name: true } },
@@ -134,6 +141,7 @@ router.get('/dashboard', requireAuth, async (req, res) => {
           },
         })
       : [];
+    const incomingRequests = incomingRequestsRaw.filter((r) => r.type !== 'INVITE').slice(0, 6);
 
     const recommendedProjects = allOpenProjects
       .filter((p) => p.leadId !== userId && !p.members.some((m) => m.userId === userId))
